@@ -1,8 +1,8 @@
 <?php $this->assign('title', 'Roles'); ?>
-<section class="panel">
-    <div class="section-heading">
+<section class="card shadow-sm"><div class="card-body">
+    <div class="d-flex align-items-start justify-content-between gap-3 mb-4">
         <div><h1>Roles for <?= h($wiki['name']) ?></h1><p>Roles apply only to this wiki.</p></div>
-        <?= $this->Html->link('Add role', '/wikis/' . $wiki['id'] . '/roles/add', ['class' => 'button']) ?>
+        <?= $this->Html->link('Add role', '/wikis/' . $wiki['id'] . '/roles/add', ['class' => 'btn btn-primary']) ?>
     </div>
     <?php if (!$roles): ?>
         <p>No roles have been created.</p>
@@ -19,4 +19,4 @@
             </tbody>
         </table>
     <?php endif; ?>
-</section>
+</div></section>

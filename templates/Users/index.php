@@ -1,10 +1,11 @@
 <?php $this->assign('title', 'Users'); ?>
-<section class="panel">
-    <div class="section-heading">
+<section class="card shadow-sm border-0">
+    <div class="card-body">
+    <div class="d-flex align-items-start justify-content-between gap-3 mb-4">
         <div><h1>Users</h1><p>Manage application accounts.</p></div>
-        <?= $this->Html->link('Add user', '/admin/users/add', ['class' => 'button']) ?>
+        <?= $this->Html->link('Add user', '/admin/users/add', ['class' => 'btn btn-primary']) ?>
     </div>
-    <table>
+    <table class="table table-striped align-middle">
         <thead><tr><th>Username</th><th>Email</th><th>Application administrator</th><th>Status</th><th></th></tr></thead>
         <tbody>
         <?php foreach ($users as $user): ?>
@@ -18,4 +19,5 @@
         <?php endforeach; ?>
         </tbody>
     </table>
+    </div>
 </section>

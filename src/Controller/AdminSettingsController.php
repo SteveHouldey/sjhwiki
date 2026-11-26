@@ -8,6 +8,7 @@ use App\Service\RichText;
 use Cake\Http\Response;
 use Cake\Mailer\Mailer;
 use Cake\Mailer\TransportFactory;
+use Cake\Log\Log;
 use Throwable;
 use InvalidArgumentException;
 
@@ -33,6 +34,7 @@ class AdminSettingsController extends AppController
                 $landingPrimaryUrl = $this->url($this->request->getData('landing_primary_url'), 'Primary button URL');
                 $landingSecondaryLabel = $this->text($this->request->getData('landing_secondary_label'), 'Secondary button label', 50);
                 $landingSecondaryUrl = $this->url($this->request->getData('landing_secondary_url'), 'Secondary button URL');
+                $landingImage = $this->imageUrl($this->request->getData('landing_image'), 'Landing image');
                 $featureOneTitle = $this->text($this->request->getData('feature_one_title'), 'Feature one title', 100);
                 $featureOneMessage = $this->text($this->request->getData('feature_one_message'), 'Feature one message', 300);
                 $featureTwoTitle = $this->text($this->request->getData('feature_two_title'), 'Feature two title', 100);
@@ -42,6 +44,7 @@ class AdminSettingsController extends AppController
                 $aboutEyebrow = $this->text($this->request->getData('about_eyebrow'), 'About eyebrow', 100);
                 $aboutTitle = $this->text($this->request->getData('about_title'), 'About title', 180);
                 $aboutMessage = $this->text($this->request->getData('about_message'), 'About message', 500);
+                $aboutImage = $this->imageUrl($this->request->getData('about_image'), 'About image');
                 $aboutContent = $this->request->getData('about_content');
                 if (!is_string($aboutContent) || trim($aboutContent) === '') {
                     throw new InvalidArgumentException('About page content is required.');
@@ -82,6 +85,8 @@ class AdminSettingsController extends AppController
                 $smtpUser = $this->request->getData('smtp_username');
                 $smtpUser = is_string($smtpUser) ? trim($smtpUser) : '';
                 $smtpPassword = $this->request->getData('smtp_password');
+                $loginImage = $this->imageUrl($this->request->getData('login_image'), 'Login image');
+                $registerImage = $this->imageUrl($this->request->getData('register_image'), 'Registration image');
 
                 $save = [
                     'site_name' => $siteName,
@@ -102,6 +107,7 @@ class AdminSettingsController extends AppController
                     'landing_primary_url' => $landingPrimaryUrl,
                     'landing_secondary_label' => $landingSecondaryLabel,
                     'landing_secondary_url' => $landingSecondaryUrl,
+                    'landing_image' => $landingImage,
                     'feature_one_title' => $featureOneTitle,
                     'feature_one_message' => $featureOneMessage,
                     'feature_two_title' => $featureTwoTitle,
@@ -112,6 +118,9 @@ class AdminSettingsController extends AppController
                     'about_title' => $aboutTitle,
                     'about_message' => $aboutMessage,
                     'about_content' => $aboutContent,
+                    'about_image' => $aboutImage,
+                    'login_image' => $loginImage,
+                    'register_image' => $registerImage,
                 ];
                 if (is_string($smtpPassword) && $smtpPassword !== '') {
                     $save['smtp_password'] = $smtpPassword;
@@ -175,14 +184,15 @@ class AdminSettingsController extends AppController
             if ($sender === '') {
                 throw new \RuntimeException('Configure a sender email address before sending a test email.');
             }
+            $siteName = (string)($values['site_name'] ?? 'SJHWiki');
             $mailer = new Mailer('default');
-            $mailer->setTo($address)->setSubject('SJHWiki test email')->setEmailFormat('both');
-            $subject = 'SJHWiki test email';
+            $mailer->setTo($address)->setSubject($siteName . ' test email')->setEmailFormat('both');
+            $subject = $siteName . ' test email';
             $message = 'This test email confirms that your SJHWiki SMTP configuration is working.';
             $action = 'Open SJHWiki';
             $expiry = 'This message does not expire';
             $link = (string)($values['full_base_url'] ?? \Cake\Core\Configure::read('App.fullBaseUrl'));
-            $mailer->setViewVars(compact('subject', 'message', 'action', 'expiry', 'link'));
+            $mailer->setViewVars(compact('siteName', 'subject', 'message', 'action', 'expiry', 'link'));
             $mailer->viewBuilder()->setTemplate('account');
             $mailer->deliver();
             $this->Flash->success('Test email sent to ' . $address . '.');
@@ -196,14 +206,19 @@ class AdminSettingsController extends AppController
                     ], JSON_THROW_ON_ERROR));
             }
         } catch (Throwable $exception) {
-            $this->Flash->error('Test email could not be sent. Check SMTP settings and server logs.');
+            Log::error('SMTP test email failed (' . $exception::class . '): ' . $exception->getMessage());
+            $detail = trim($exception->getMessage());
+            if ($detail === '') {
+                $detail = 'SMTP delivery failed.';
+            }
+            $this->Flash->error('Test email could not be sent: ' . $detail);
             if ($this->isAjaxTestEmailRequest()) {
                 return $this->response
                     ->withStatus(422)
                     ->withType('application/json')
                     ->withStringBody(json_encode([
                         'success' => false,
-                        'message' => 'Test email could not be sent. Check SMTP settings and server logs.',
+                        'message' => 'Test email could not be sent: ' . $detail,
                     ], JSON_THROW_ON_ERROR));
             }
         }
@@ -259,6 +274,35 @@ class AdminSettingsController extends AppController
             isset($url['query']) || isset($url['fragment'])
         ) {
             throw new InvalidArgumentException($label . ' must be a local path or valid HTTP/HTTPS URL.');
+        }
+
+        return rtrim($value, '/');
+    }
+
+    /** @return string */
+    private function imageUrl(mixed $value, string $label): string
+    {
+        if (!is_string($value)) {
+            throw new InvalidArgumentException($label . ' is required.');
+        }
+        $value = trim($value);
+        if ($value === '') {
+            return '';
+        }
+        if (str_starts_with($value, '/')) {
+            if (preg_match('/[\r\n]/', $value)) {
+                throw new InvalidArgumentException($label . ' is invalid.');
+            }
+            return $value;
+        }
+        $url = parse_url($value);
+        if (
+            !$url || !isset($url['scheme'], $url['host']) ||
+            !in_array($url['scheme'], ['http', 'https'], true) ||
+            isset($url['user']) || isset($url['pass']) ||
+            isset($url['query']) || isset($url['fragment'])
+        ) {
+            throw new InvalidArgumentException($label . ' must be a local path or valid HTTP/HTTPS image URL.');
         }
 
         return rtrim($value, '/');

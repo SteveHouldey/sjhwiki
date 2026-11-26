@@ -32,6 +32,24 @@ class AccountEmailWorkflowTest extends TestCase
         parent::tearDown();
     }
 
+    public function testDisabledRegistrationRedirectsToLoginWithoutRegistrationLink(): void
+    {
+        $db = ConnectionManager::get('test');
+        $db->insert('application_settings', [
+            'setting_key' => 'registration_enabled',
+            'setting_value' => '0',
+            'is_secret' => 0,
+        ]);
+
+        $this->get('/register');
+        $this->assertRedirect('/login?registration=disabled');
+
+        $this->get('/login?registration=disabled');
+        $this->assertResponseOk();
+        $this->assertResponseContains('Public registration is currently disabled.');
+        $this->assertResponseNotContains('Create an account');
+    }
+
     public function testRegistrationVerificationAndWikiAccess(): void
     {
         $db = ConnectionManager::get('test');

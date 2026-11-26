@@ -14,6 +14,13 @@ class WikisController extends AppController
     public function index(): void
     {
         $signedIn = $this->currentUser() !== null;
+        $existingUser = $this->db()->execute('SELECT id FROM users LIMIT 1')->fetch('assoc');
+        if ($existingUser) {
+            $installed = $this->db()->execute('SELECT id FROM wiki_installation WHERE id = 1')->fetch('assoc');
+            if (!$installed) {
+                $this->db()->insert('wiki_installation', ['id' => 1, 'created' => gmdate('Y-m-d H:i:s')]);
+            }
+        }
         $all = $this->db()->execute(
             $signedIn ? 'SELECT * FROM wikis ORDER BY name' : 'SELECT * FROM wikis WHERE is_public = 1 ORDER BY name',
         )->fetchAll('assoc');
@@ -24,6 +31,7 @@ class WikisController extends AppController
         if (!$signedIn) {
             $this->set('hideSidebar', true);
             $this->set('fullWidthLanding', true);
+            $this->set('publicHeader', true);
             $this->render('landing');
         }
     }
@@ -32,6 +40,9 @@ class WikisController extends AppController
     public function about(): void
     {
         $this->set('hideSidebar', true);
+        $this->set('fullWidthLanding', true);
+        $this->set('aboutPage', true);
+        $this->set('publicHeader', true);
     }
 
     /** @return \Cake\Http\Response|null */

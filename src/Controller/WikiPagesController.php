@@ -16,6 +16,27 @@ use InvalidArgumentException;
 
 class WikiPagesController extends AppController
 {
+    /** @return \Cake\Http\Response */
+    public function rename(string $wikiId, string $pageId): Response
+    {
+        $this->request->allowMethod(['post']);
+        $access = $this->wikiAccess();
+        $wiki = $access->wiki((int)$wikiId);
+        $access->require($wiki, 'edit');
+        $page = $this->page((int)$wikiId, (int)$pageId);
+        $title = PageWriter::title($this->request->getData('title'));
+        (new PageWriter($this->db()))->change(
+            $page,
+            $this->currentUser()['id'],
+            $title,
+            $page['body'],
+            'rename',
+            (int)$page['version'],
+            $page['content_format'],
+        );
+        $this->Flash->success('Page renamed.');
+        return $this->redirect('/wikis/' . $wikiId . '/pages/' . $pageId);
+    }
     /** @return void */
     public function view(string $wikiId, string $pageId): void
     {
@@ -45,13 +66,27 @@ class WikiPagesController extends AppController
         $access->require($wiki, 'create');
         $page = null;
         $this->set(compact('wiki', 'page'));
+        $defaultFolder = $this->cleanPath((string)$this->request->getQuery('folder'));
+        if ($defaultFolder === '') {
+            $defaultFolder = $this->cleanPath((string)$this->request->getData('folder'));
+        }
+        $defaultPath = $this->cleanPath((string)$this->request->getQuery('path'));
+        $defaultTitle = trim((string)$this->request->getQuery('title'));
+        $this->set('defaultFolder', $defaultFolder);
+        $this->set('defaultPath', $defaultPath);
+        $this->set('defaultTitle', $defaultTitle);
         if (!$this->request->is('post')) {
             $this->render('form');
 
             return null;
         }
         try {
-            $path = PageWriter::path($this->request->getData('path'));
+            $submittedPath = (string)$this->request->getData('path');
+            $path = PageWriter::path(
+                $defaultFolder !== ''
+                    ? $defaultFolder . '/' . $submittedPath
+                    : $submittedPath,
+            );
             $title = PageWriter::title($this->request->getData('title'));
             $body = PageWriter::body($this->request->getData('body'));
             if (
@@ -209,6 +244,20 @@ class WikiPagesController extends AppController
         }
 
         return $page;
+    }
+
+    /** @return string */
+    private function cleanPath(string $path): string
+    {
+        $parts = array_filter(explode('/', strtolower(trim($path))));
+        $clean = [];
+        foreach ($parts as $part) {
+            $slug = trim(preg_replace('/[^a-z0-9]+/i', '-', $part) ?: '', '-');
+            if ($slug !== '') {
+                $clean[] = $slug;
+            }
+        }
+        return implode('/', $clean);
     }
 
     /** @return int */

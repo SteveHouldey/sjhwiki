@@ -1,5 +1,5 @@
 <?php $this->assign('title', 'First-run setup'); ?>
-<section class="panel narrow">
+<section class="card shadow-sm col-12 col-lg-8 mx-auto"><div class="card-body p-4">
     <h1>Set up your wiki</h1>
     <?php if (!empty($webSetup)): ?>
         <p>Use an empty database. Existing databases and configuration are never overwritten.</p>
@@ -53,4 +53,4 @@
         <?= $this->Form->button('Create administrator') ?>
         <?= $this->Form->end() ?>
     <?php endif; ?>
-</section>
+</div></section>

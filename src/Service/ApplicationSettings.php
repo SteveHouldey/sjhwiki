@@ -43,6 +43,10 @@ class ApplicationSettings
         'smtp_encryption' => 'tls',
         'smtp_username' => '',
         'smtp_password' => '',
+        'landing_image' => '/img/library-hero.png',
+        'about_image' => '/img/library-hero.png',
+        'login_image' => '/img/sign-in-hero.png',
+        'register_image' => '/img/register-hero.png',
     ];
 
     /** @param \Cake\Database\Connection $db */
@@ -130,7 +134,24 @@ class ApplicationSettings
             'feature_two_title', 'feature_two_message',
             'feature_three_title', 'feature_three_message',
             'about_eyebrow', 'about_title', 'about_message', 'about_content',
+            'landing_image', 'about_image', 'login_image', 'register_image',
         ] as $key) {
+            if ($key === 'landing_image') {
+                Configure::write('Landing.image', $values[$key]);
+                continue;
+            }
+            if ($key === 'about_image') {
+                Configure::write('About.image', $values[$key]);
+                continue;
+            }
+            if ($key === 'login_image') {
+                Configure::write('Account.loginImage', $values[$key]);
+                continue;
+            }
+            if ($key === 'register_image') {
+                Configure::write('Account.registerImage', $values[$key]);
+                continue;
+            }
             $prefix = explode('_', $key)[0];
             $configuredKey = match ($prefix) {
                 'landing' => 'Landing.' . str_replace(

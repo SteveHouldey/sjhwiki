@@ -63,7 +63,8 @@ if (container && form && textarea) {
     onSelectionUpdate: ({ editor: current }) => updateToolbar(current),
   });
   textarea.value = serializeTableContent(editor);
-  textarea.closest('.input').hidden = true;
+  const textareaWrapper = textarea.closest('.mb-3') || textarea.parentElement;
+  if (textareaWrapper) textareaWrapper.hidden = true;
   container.hidden = false;
 
   const safeUrl = (value, image = false) => {
@@ -95,25 +96,34 @@ if (container && form && textarea) {
     center: () => editor.chain().focus().setTextAlign('center').run(),
     right: () => editor.chain().focus().setTextAlign('right').run(),
     link: () => {
-      imagePanel.hidden = true;
-      tablePanel.hidden = true;
+      imagePanel.classList.add('d-none');
+      imagePanel.classList.remove('d-flex');
+      tablePanel.classList.add('d-none');
+      tablePanel.classList.remove('d-flex');
       linkInput.value = editor.getAttributes('link').href || '';
-      linkPanel.hidden = false;
+      linkPanel.classList.remove('d-none');
+      linkPanel.classList.add('d-flex', 'flex-wrap', 'align-items-end', 'gap-2');
       linkInput.focus();
     },
     unlink: () => editor.chain().focus().extendMarkRange('link').unsetLink().run(),
     upload: () => fileInput.click(),
     image: () => {
-      linkPanel.hidden = true;
-      tablePanel.hidden = true;
+      linkPanel.classList.add('d-none');
+      linkPanel.classList.remove('d-flex');
+      tablePanel.classList.add('d-none');
+      tablePanel.classList.remove('d-flex');
       imageInput.value = '';
-      imagePanel.hidden = false;
+      imagePanel.classList.remove('d-none');
+      imagePanel.classList.add('d-flex', 'flex-wrap', 'align-items-end', 'gap-2');
       imageInput.focus();
     },
     table: () => {
-      linkPanel.hidden = true;
-      imagePanel.hidden = true;
-      tablePanel.hidden = false;
+      linkPanel.classList.add('d-none');
+      linkPanel.classList.remove('d-flex');
+      imagePanel.classList.add('d-none');
+      imagePanel.classList.remove('d-flex');
+      tablePanel.classList.remove('d-none');
+      tablePanel.classList.add('d-flex', 'flex-wrap', 'align-items-end', 'gap-2');
       container.querySelector('#editor-table-rows').focus();
     },
     addRow: () => {
@@ -162,22 +172,27 @@ if (container && form && textarea) {
   container.addEventListener('click', (event) => {
     const action = event.target.closest('[data-panel-action]')?.dataset.panelAction;
     if (action === 'cancel-link' || action === 'cancel-image' || action === 'cancel-table') {
-      linkPanel.hidden = true;
-      imagePanel.hidden = true;
-      tablePanel.hidden = true;
+      linkPanel.classList.add('d-none');
+      linkPanel.classList.remove('d-flex');
+      imagePanel.classList.add('d-none');
+      imagePanel.classList.remove('d-flex');
+      tablePanel.classList.add('d-none');
+      tablePanel.classList.remove('d-flex');
       editor.commands.focus();
     } else if (action === 'apply-link') {
       const value = linkInput.value.trim();
       if (value && !safeUrl(value)) return report('Enter a valid http, https or mailto link.');
       if (value) editor.chain().focus().extendMarkRange('link').setLink({ href: value }).run();
       else editor.chain().focus().extendMarkRange('link').unsetLink().run();
-      linkPanel.hidden = true;
+      linkPanel.classList.add('d-none');
+      linkPanel.classList.remove('d-flex');
       report('');
     } else if (action === 'apply-image') {
       const value = imageInput.value.trim();
       if (!safeUrl(value, true)) return report('Enter a valid http or https image URL.');
       editor.chain().focus().setImage({ src: value }).run();
-      imagePanel.hidden = true;
+      imagePanel.classList.add('d-none');
+      imagePanel.classList.remove('d-flex');
       report('');
     } else if (action === 'insert-table') {
       const rows = Number(container.querySelector('#editor-table-rows').value);
@@ -190,7 +205,8 @@ if (container && form && textarea) {
       if (!editor.chain().focus().insertTable({ rows, cols, withHeaderRow }).run()) {
         return report('A table cannot be inserted at the current position.');
       }
-      tablePanel.hidden = true;
+      tablePanel.classList.add('d-none');
+      tablePanel.classList.remove('d-flex');
       report('');
     }
   });

@@ -43,11 +43,17 @@ return function (RouteBuilder $routes): void {
         ])->setPatterns(['wikiId' => '\d+', 'roleId' => '\d+'])->setPass(['wikiId', 'roleId']);
         $builder->connect('/wikis/{wikiId}/pages/add', ['controller' => 'WikiPages', 'action' => 'add'])
             ->setPatterns(['wikiId' => '\d+'])->setPass(['wikiId']);
+        $builder->connect('/wikis/{wikiId}/folders/add', ['controller' => 'WikiFolders', 'action' => 'add'])
+            ->setPatterns(['wikiId' => '\d+'])->setPass(['wikiId']);
+        $builder->connect('/wikis/{wikiId}/folders/{folderId}/rename', ['controller' => 'WikiFolders', 'action' => 'rename'])
+            ->setPatterns(['wikiId' => '\d+', 'folderId' => '\d+'])->setPass(['wikiId', 'folderId']);
+        $builder->connect('/wikis/{wikiId}/folders/{folderId}/delete', ['controller' => 'WikiFolders', 'action' => 'delete'])
+            ->setPatterns(['wikiId' => '\d+', 'folderId' => '\d+'])->setPass(['wikiId', 'folderId']);
         $builder->connect('/wikis/{wikiId}/media', ['controller' => 'WikiMedia', 'action' => 'upload'])
             ->setPatterns(['wikiId' => '\d+'])->setPass(['wikiId']);
         $builder->connect('/wikis/{wikiId}/media/{mediaId}', ['controller' => 'WikiMedia', 'action' => 'view'])
             ->setPatterns(['wikiId' => '\d+', 'mediaId' => '\d+'])->setPass(['wikiId', 'mediaId']);
-        foreach (['view', 'edit', 'delete', 'history'] as $action) {
+        foreach (['view', 'edit', 'rename', 'delete', 'history'] as $action) {
             $suffix = $action === 'view' ? '' : '/' . $action;
             $builder->connect('/wikis/{wikiId}/pages/{pageId}' . $suffix, [
                 'controller' => 'WikiPages', 'action' => $action,

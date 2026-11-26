@@ -17,9 +17,17 @@ class WikiTree
         foreach ($pages as $page) {
             $segments = explode('/', $page['path']);
             $cursor = &$tree;
+            $pathParts = [];
             foreach ($segments as $index => $segment) {
+                $pathParts[] = $segment;
                 if (!isset($cursor[$segment])) {
-                    $cursor[$segment] = ['name' => $segment, 'page' => null, 'children' => []];
+                    $cursor[$segment] = [
+                        'name' => $segment,
+                        'path' => implode('/', $pathParts),
+                        'folder_id' => null,
+                        'page' => null,
+                        'children' => [],
+                    ];
                 }
                 if ($index === count($segments) - 1) {
                     $cursor[$segment]['page'] = $page;

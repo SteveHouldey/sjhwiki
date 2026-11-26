@@ -1,4 +1,7 @@
-Wiki
+<?php
+$siteName = isset($siteName) && trim((string)$siteName) !== '' ? (string)$siteName : 'SJHWiki';
+echo h($siteName) . "\n";
+?>
 
 <?= $subject . "\n\n" ?>
 <?= $message . "\n\n" ?>

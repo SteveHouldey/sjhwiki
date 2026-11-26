@@ -19,6 +19,7 @@ namespace App\Controller;
 use App\Service\AccountEmail;
 use App\Service\ApplicationSettings;
 use App\Service\WikiAccess;
+use App\Service\WikiTree;
 use Cake\Controller\Controller;
 use Cake\Database\Connection;
 use Cake\Datasource\ConnectionManager;
@@ -72,13 +73,132 @@ class AppController extends Controller
     public function beforeRender(EventInterface $event): void
     {
         parent::beforeRender($event);
-        $this->set('currentUser', $this->currentUser());
+        $existingUser = $this->db()->execute('SELECT id FROM users LIMIT 1')->fetch('assoc');
+        if ($existingUser) {
+            $installed = $this->db()->execute('SELECT id FROM wiki_installation WHERE id = 1')->fetch('assoc');
+            if (!$installed) {
+                $this->db()->insert('wiki_installation', ['id' => 1, 'created' => gmdate('Y-m-d H:i:s')]);
+            }
+        }
+        $currentUser = $this->currentUser();
+        $this->set('currentUser', $currentUser);
+        $workspaceWikis = [];
+        $workspaceTree = [];
+        $activeWikiId = 0;
+        $requestedWikiId = $this->request->getParam('wikiId');
+        if (is_string($requestedWikiId) || is_int($requestedWikiId)) {
+            $activeWikiId = (int)$requestedWikiId;
+        }
+        if ($currentUser !== null) {
+            $access = $this->wikiAccess();
+            $allWikis = $this->db()->execute('SELECT * FROM wikis ORDER BY name')->fetchAll('assoc');
+            foreach ($allWikis as $wiki) {
+                if ($access->can($wiki, 'read')) {
+                    $workspaceWikis[] = $wiki;
+                }
+            }
+            if ($activeWikiId > 0) {
+                $pages = $this->db()->execute(
+                    'SELECT id, path, title FROM wiki_pages WHERE wiki_id = ? AND deleted = 0 ORDER BY path',
+                    [$activeWikiId],
+                )->fetchAll('assoc');
+                foreach ($pages as $page) {
+                    $segments = explode('/', (string)$page['path']);
+                    array_pop($segments);
+                    $pathParts = [];
+                    foreach ($segments as $segment) {
+                        $pathParts[] = $segment;
+                        $folderPath = implode('/', $pathParts);
+                        $existing = $this->db()->execute(
+                            'SELECT id FROM wiki_folders WHERE wiki_id = ? AND path = ?',
+                            [$activeWikiId, $folderPath],
+                        )->fetch('assoc');
+                        if (!$existing) {
+                            $now = gmdate('Y-m-d H:i:s');
+                            $this->db()->insert('wiki_folders', [
+                                'wiki_id' => $activeWikiId,
+                                'path' => $folderPath,
+                                'name' => $segment,
+                                'created' => $now,
+                                'modified' => $now,
+                            ]);
+                        }
+                    }
+                }
+                $workspaceTree = WikiTree::build($pages);
+                $folders = $this->db()->execute(
+                    'SELECT id, path, name FROM wiki_folders WHERE wiki_id = ? ORDER BY path',
+                    [$activeWikiId],
+                )->fetchAll('assoc');
+                foreach ($folders as $folder) {
+                    $this->mergeWorkspaceFolder($workspaceTree, $folder);
+                }
+                $wiki = $this->db()->execute('SELECT * FROM wikis WHERE id = ?', [$activeWikiId])->fetch('assoc');
+                if ($wiki) {
+                    $workspacePermissions = [
+                        'create' => $access->can($wiki, 'create'),
+                        'delete' => $access->can($wiki, 'delete'),
+                        'edit' => $access->can($wiki, 'edit'),
+                    ];
+                }
+            }
+        }
+        $this->set(compact('workspaceWikis', 'workspaceTree', 'activeWikiId'));
+        $this->set('workspacePermissions', $workspacePermissions ?? ['create' => false, 'delete' => false, 'edit' => false]);
         $controller = $this->request->getParam('controller');
         $action = $this->request->getParam('action');
         $this->set(
             'accountScreen',
             $controller === 'AccountEmails' || ($controller === 'Accounts' && $action === 'login'),
         );
+        if ($controller === 'AccountEmails' || ($controller === 'Accounts' && $action === 'login')) {
+            $this->set('hideSidebar', true);
+            $this->set('publicHeader', true);
+        }
+        $this->set(
+            'wikiScreen',
+            $controller === 'WikiPages' || ($controller === 'Wikis' && $action === 'view'),
+        );
+    }
+
+    /**
+     * Merge explicit folder records into the page-derived workspace tree.
+     * @param array $tree
+     * @param array $folder
+     * @return void
+     */
+    private function mergeWorkspaceFolder(array &$tree, array $folder): void
+    {
+        $segments = explode('/', (string)$folder['path']);
+        $cursorKeys = [];
+        $cursor = &$tree;
+        $pathParts = [];
+        foreach ($segments as $segment) {
+            $pathParts[] = $segment;
+            $path = implode('/', $pathParts);
+            $matchingIndex = null;
+            foreach ($cursor as $index => $node) {
+                if (is_array($node) && ($node['path'] ?? '') === $path) {
+                    $matchingIndex = $index;
+                    break;
+                }
+            }
+            if ($matchingIndex === null) {
+                $cursor[] = [
+                    'name' => $segment,
+                    'path' => $path,
+                    'folder_id' => null,
+                    'page' => null,
+                    'children' => [],
+                ];
+                $matchingIndex = array_key_last($cursor);
+            }
+            if ($path === (string)$folder['path']) {
+                $cursor[$matchingIndex]['folder_id'] = (int)$folder['id'];
+                $cursor[$matchingIndex]['name'] = (string)$folder['name'];
+            }
+            $cursor = &$cursor[$matchingIndex]['children'];
+        }
     }
 
     /** @return \Cake\Database\Connection */

@@ -93,9 +93,10 @@ class AccountEmail
             : 'Use the link below to choose a new password for your account.';
         $action = $purpose === 'verify' ? 'Verify email' : 'Reset password';
         $expiry = $purpose === 'verify' ? '24 hours' : 'one hour';
+        $siteName = (string)Configure::read('App.siteName', 'SJHWiki');
         $mailer = new Mailer('default');
         $mailer->setTo($email)->setSubject($subject)->setEmailFormat('both');
-        $mailer->setViewVars(compact('subject', 'message', 'action', 'expiry', 'link'));
+        $mailer->setViewVars(compact('siteName', 'subject', 'message', 'action', 'expiry', 'link'));
         $mailer->viewBuilder()->setTemplate('account');
         $mailer->deliver();
     }

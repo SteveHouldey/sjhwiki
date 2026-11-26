@@ -17,11 +17,13 @@ class AccountEmailsController extends AppController
     /** @return \Cake\Http\Response|null */
     public function register(): ?Response
     {
+        $this->set('hideSidebar', true);
+        $this->set('publicHeader', true);
         $db = $this->db();
         $settings = new ApplicationSettings($db);
         $settings->applyRuntime();
         if (!\Cake\Core\Configure::read('Wiki.registrationEnabled', true)) {
-            throw new NotFoundException();
+            return $this->redirect('/login?registration=disabled');
         }
         if (!$db->execute('SELECT id FROM wiki_installation WHERE id = 1')->fetch('assoc')) {
             throw new NotFoundException();

@@ -1,5 +1,7 @@
 <?php
 $this->assign('title', h($subject));
+$siteName = isset($siteName) && trim((string)$siteName) !== '' ? (string)$siteName : 'SJHWiki';
+$initial = mb_substr($siteName, 0, 1);
 ?>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f5f7fa;">
     <tr>
@@ -7,8 +9,8 @@ $this->assign('title', h($subject));
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;">
                 <tr>
                     <td style="padding:20px 24px;background:#1976d2;color:#ffffff;border-radius:7px 7px 0 0;">
-                        <span style="display:inline-block;width:28px;height:28px;line-height:28px;text-align:center;border:2px solid #ffffff;border-radius:6px;font-weight:bold;">W</span>
-                        <span style="padding-left:8px;font-size:20px;font-weight:bold;">Wiki</span>
+                        <span style="display:inline-block;width:28px;height:28px;line-height:28px;text-align:center;border:2px solid #ffffff;border-radius:6px;font-weight:bold;"><?= h(mb_strtoupper($initial)) ?></span>
+                        <span style="padding-left:8px;font-size:20px;font-weight:bold;"><?= h($siteName) ?></span>
                     </td>
                 </tr>
                 <tr>

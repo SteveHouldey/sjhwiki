@@ -63,6 +63,7 @@ class AccountsControllerTest extends TestCase
             'landing_primary_url' => '/login',
             'landing_secondary_label' => 'Browse',
             'landing_secondary_url' => '#public-wikis',
+            'landing_image' => '/img/knowledge-hero.webp',
             'feature_one_title' => 'Write naturally',
             'feature_one_message' => 'Create rich pages.',
             'feature_two_title' => 'Share securely',
@@ -73,6 +74,9 @@ class AccountsControllerTest extends TestCase
             'about_title' => 'Knowledge shared',
             'about_message' => 'Documentation for everyone.',
             'about_content' => '<p>Welcome to Acme documentation.</p>',
+            'about_image' => '/img/knowledge-hero.webp',
+            'login_image' => '/img/knowledge-hero.webp',
+            'register_image' => '/img/knowledge-hero.webp',
         ]);
         $this->assertRedirect('/admin/settings');
 
@@ -113,6 +117,7 @@ class AccountsControllerTest extends TestCase
             'landing_primary_url' => '/login',
             'landing_secondary_label' => 'Browse',
             'landing_secondary_url' => '#public-wikis',
+            'landing_image' => '/img/knowledge-hero.webp',
             'feature_one_title' => 'Write naturally',
             'feature_one_message' => 'Create rich pages.',
             'feature_two_title' => 'Share securely',
@@ -123,6 +128,9 @@ class AccountsControllerTest extends TestCase
             'about_title' => 'Knowledge shared',
             'about_message' => 'Documentation for everyone.',
             'about_content' => '<p>Welcome to Acme documentation.</p>',
+            'about_image' => '/img/knowledge-hero.webp',
+            'login_image' => '/img/knowledge-hero.webp',
+            'register_image' => '/img/knowledge-hero.webp',
         ]);
         $this->assertRedirect('/admin/settings');
         $secret = $db->execute(
@@ -190,6 +198,27 @@ class AccountsControllerTest extends TestCase
         $this->assertResponseCode(403);
     }
 
+    public function testLogoutClearsSessionAndRedirectsHome(): void
+    {
+        $db = ConnectionManager::get('test');
+        $now = gmdate('Y-m-d H:i:s');
+        $insert = $db->insert('users', [
+            'username' => 'logout-user',
+            'password' => (new DefaultPasswordHasher())->hash('a long password'),
+            'is_admin' => false,
+            'active' => true,
+            'created' => $now,
+            'modified' => $now,
+        ]);
+        $id = (int)$insert->lastInsertId('users');
+        $this->session(['Auth' => $id, 'AuthVersion' => 1]);
+
+        $this->post('/logout');
+        $this->assertRedirect('/');
+        $this->assertNull($this->getSession()->read('Auth'));
+        $this->assertNull($this->getSession()->read('AuthVersion'));
+    }
+
     public function testFailedLoginsAreRateLimited(): void
     {
         for ($attempt = 0; $attempt < 5; $attempt++) {
@@ -228,7 +257,7 @@ class AccountsControllerTest extends TestCase
         foreach ($routes as $route) {
             $this->get($route);
             $this->assertResponseOk();
-            $this->assertResponseContains('class="main-content account-main"');
+            $this->assertResponseContains('d-flex align-items-center');
         }
         $this->get('/about');
         $this->assertResponseNotContains('account-main');

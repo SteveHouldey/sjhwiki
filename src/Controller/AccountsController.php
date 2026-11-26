@@ -188,6 +188,15 @@ class AccountsController extends AppController
     /** @return \Cake\Http\Response|null */
     public function login(): ?Response
     {
+        $this->set('hideSidebar', true);
+        $this->set('publicHeader', true);
+        if (file_exists(CONFIG . 'app_local.php')) {
+            (new ApplicationSettings($this->db()))->applyRuntime();
+        }
+        $this->set(
+            'registrationEnabled',
+            \Cake\Core\Configure::read('Wiki.registrationEnabled', true),
+        );
         if (!$this->request->is('post')) {
             return null;
         }
@@ -249,6 +258,9 @@ class AccountsController extends AppController
     {
         $this->request->allowMethod(['post']);
         $this->Authentication->logout();
+        $session = $this->request->getAttribute('session');
+        $session->delete('Auth');
+        $session->delete('AuthVersion');
 
         return $this->redirect('/');
     }

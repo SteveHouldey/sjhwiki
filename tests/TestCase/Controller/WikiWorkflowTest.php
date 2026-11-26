@@ -166,11 +166,11 @@ class WikiWorkflowTest extends TestCase
         $this->assertResponseOk();
         $this->assertResponseContains('A better home for everything you know');
         $this->assertResponseContains('Public-landing');
-        $this->assertResponseContains('SJHWiki v1.0.1.1 &copy; ' . gmdate('Y'));
+        $this->assertResponseContains('SJHWiki v1.0.1.2 &copy; ' . gmdate('Y'));
         $this->assertResponseContains('Created by Steven Houldey');
         $this->assertResponseNotContains('Private-landing');
         $this->assertResponseNotContains('class="sidebar"');
-        $this->assertResponseContains('class="main-content landing-main"');
+        $this->assertResponseContains('col p-0');
         $this->get('/about');
         $this->assertResponseOk();
         $this->assertResponseContains('Knowledge is better when it is shared');
@@ -185,7 +185,7 @@ class WikiWorkflowTest extends TestCase
         $this->assertResponseContains('Your wikis');
         $this->assertResponseContains('Steven Houldey');
         $this->assertResponseContains('Private-landing');
-        $this->assertResponseContains('class="sidebar"');
+        $this->assertResponseContains('col-lg-2');
         $this->assertResponseNotContains('landing-main');
         $this->get('/about');
         $this->assertResponseContains('Go to dashboard');
@@ -197,21 +197,25 @@ class WikiWorkflowTest extends TestCase
         ConnectionManager::get('test')->insert('wiki_installation', ['id' => 1, 'created' => gmdate('Y-m-d H:i:s')]);
         $wiki = $this->wiki('public-navigation', true);
         $page = $this->page($wiki, 'welcome', 'Welcome', 'Public content');
-        $routes = [
-            '/login', '/register', '/forgot-password', '/search', '/wikis/' . $wiki,
-            '/wikis/' . $wiki . '/pages/' . $page,
-        ];
-        foreach ($routes as $route) {
+        $accountRoutes = ['/login', '/register', '/forgot-password'];
+        foreach ($accountRoutes as $route) {
             $this->get($route);
             $this->assertResponseOk();
             $this->assertResponseNotContains('class="sidebar"');
         }
 
         $this->session(['Auth' => $this->user('navigation-reader'), 'AuthVersion' => 1]);
-        foreach ($routes as $route) {
+        foreach ($accountRoutes as $route) {
             $this->get($route);
             $this->assertResponseOk();
-            $this->assertResponseContains('class="sidebar"');
+            $this->assertResponseNotContains('col-lg-2');
+        }
+
+        $workspaceRoutes = ['/search', '/wikis/' . $wiki, '/wikis/' . $wiki . '/pages/' . $page];
+        foreach ($workspaceRoutes as $route) {
+            $this->get($route);
+            $this->assertResponseOk();
+            $this->assertResponseContains('col-lg-2');
         }
     }
 

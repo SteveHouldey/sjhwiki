@@ -1,5 +1,5 @@
 <?php $this->assign('title', 'Search'); ?>
-<section class="panel">
+<section class="card shadow-sm"><div class="card-body">
     <h1>Search</h1>
     <?= $this->Form->create(null, ['type' => 'get', 'url' => '/search', 'class' => 'search-form']) ?>
     <?= $this->Form->control('q', ['label' => 'Search pages you can access', 'value' => $query, 'maxlength' => 100]) ?>
@@ -10,16 +10,16 @@
         <?php if (!$results): ?>
             <p>No matching pages.</p>
         <?php else: ?>
-            <ul class="page-list">
+            <div class="list-group">
                 <?php foreach ($results as $result): ?>
-                    <li>
+                    <div class="list-group-item">
                         <a href="<?= h($this->Url->build('/wikis/' . $result['wiki_id'] . '/pages/' . $result['id'])) ?>">
                             <strong><?= h($result['title']) ?></strong>
                             <small><?= h($result['wiki_name']) ?> / <?= h($result['path']) ?></small>
                         </a>
-                    </li>
+                    </div>
                 <?php endforeach; ?>
-            </ul>
+            </div>
         <?php endif; ?>
     <?php endif; ?>
-</section>
+    </div></section>

@@ -1,6 +1,7 @@
 <?php $this->assign('title', 'Git synchronization'); ?>
-<section class="panel">
-    <h1>Git synchronization</h1>
+<section class="card shadow-sm">
+    <div class="card-body">
+    <h1 class="card-title">Git synchronization</h1>
     <p>All wikis, including private wikis, are pushed to the shared repository.</p>
     <?php if (!$configured): ?>
         <p>Set WIKI_GIT_DIR to a dedicated bare Git repository outside the web root.</p>
@@ -12,7 +13,7 @@
     <?php if (!$pending): ?>
         <p>There are no queued items.</p>
     <?php else: ?>
-        <table>
+        <div class="table-responsive"><table class="table table-striped align-middle">
             <thead><tr><th>Wiki / page</th><th>Operation</th><th>Created</th><th>Last error</th></tr></thead>
             <tbody>
             <?php foreach ($pending as $item): ?>
@@ -24,6 +25,7 @@
                 </tr>
             <?php endforeach; ?>
             </tbody>
-        </table>
+        </table></div>
     <?php endif; ?>
+    </div>
 </section>
