@@ -24,6 +24,7 @@ class WikiPagesController extends AppController
         $wiki = $access->wiki((int)$wikiId);
         $access->require($wiki, 'edit');
         $page = $this->page((int)$wikiId, (int)$pageId);
+        $this->set('pageEditor', true);
         $title = PageWriter::title($this->request->getData('title'));
         (new PageWriter($this->db()))->change(
             $page,
@@ -46,13 +47,17 @@ class WikiPagesController extends AppController
         if ($page['deleted']) {
             throw new NotFoundException();
         }
+        if (!empty($page['is_draft']) && !$access->can($wiki, 'edit')) {
+            throw new NotFoundException();
+        }
         $rendered = RichText::render($page['body'], $page['content_format']);
         $canEdit = $access->can($wiki, 'edit');
         $canDelete = $access->can($wiki, 'delete');
         $canHistory = $access->can($wiki, 'history');
         $pages = $this->db()->execute(
-            'SELECT id, path, title FROM wiki_pages WHERE wiki_id = ? AND deleted = 0 ORDER BY path',
-            [(int)$wikiId],
+            'SELECT id, path, title, is_draft FROM wiki_pages WHERE wiki_id = ? AND deleted = 0
+             AND (is_draft = 0 OR ? = 1) ORDER BY path',
+            [(int)$wikiId, $access->can($wiki, 'edit') ? 1 : 0],
         )->fetchAll('assoc');
         $tree = WikiTree::build($pages);
         $this->set(compact('wiki', 'page', 'rendered', 'canEdit', 'canDelete', 'canHistory', 'tree'));
@@ -61,19 +66,26 @@ class WikiPagesController extends AppController
     /** @return \Cake\Http\Response|null */
     public function add(string $wikiId): ?Response
     {
+        if ($this->currentUser() === null) {
+            return $this->redirect('/login');
+        }
         $access = $this->wikiAccess();
-        $wiki = $access->wiki((int)$wikiId);
+        $wiki = $this->wikiForEditor((int)$wikiId);
         $access->require($wiki, 'create');
         $page = null;
         $this->set(compact('wiki', 'page'));
-        $defaultFolder = $this->cleanPath((string)$this->request->getQuery('folder'));
-        if ($defaultFolder === '') {
-            $defaultFolder = $this->cleanPath((string)$this->request->getData('folder'));
-        }
-        $defaultPath = $this->cleanPath((string)$this->request->getQuery('path'));
+        $this->set('pageEditor', true);
+        $defaultFolder = trim((string)($this->request->is('post')
+            ? $this->request->getData('folder', $this->request->getQuery('folder', ''))
+            : $this->request->getQuery('folder', '')));
+        $explicitPath = $this->request->is('post')
+            ? $this->request->getData('path')
+            : $this->request->getQuery('path');
+        $defaultPath = trim((string)$explicitPath);
         $defaultTitle = trim((string)$this->request->getQuery('title'));
         $this->set('defaultFolder', $defaultFolder);
         $this->set('defaultPath', $defaultPath);
+        $this->set('hasExplicitPath', $explicitPath !== null);
         $this->set('defaultTitle', $defaultTitle);
         if (!$this->request->is('post')) {
             $this->render('form');
@@ -81,14 +93,11 @@ class WikiPagesController extends AppController
             return null;
         }
         try {
-            $submittedPath = (string)$this->request->getData('path');
-            $path = PageWriter::path(
-                $defaultFolder !== ''
-                    ? $defaultFolder . '/' . $submittedPath
-                    : $submittedPath,
-            );
             $title = PageWriter::title($this->request->getData('title'));
+            $slug = $explicitPath !== null ? $defaultPath : PageWriter::slug($title);
+            $path = PageWriter::path($defaultFolder !== '' ? $defaultFolder . '/' . $slug : $slug);
             $body = PageWriter::body($this->request->getData('body'));
+            $isDraft = (string)$this->request->getData('submit_action') === 'draft';
             if (
                 $this->db()->execute(
                     'SELECT id FROM wiki_pages WHERE wiki_id = ? AND path = ?',
@@ -104,7 +113,7 @@ class WikiPagesController extends AppController
             return null;
         }
         $user = $this->currentUser();
-        $id = (new PageWriter($this->db()))->create((int)$wikiId, $user['id'], $path, $title, $body);
+        $id = (new PageWriter($this->db()))->create((int)$wikiId, $user['id'], $path, $title, $body, $isDraft);
         $this->reportSync($id, 'Page created.');
 
         return $this->redirect('/wikis/' . $wikiId . '/pages/' . $id);
@@ -113,13 +122,17 @@ class WikiPagesController extends AppController
     /** @return \Cake\Http\Response|null */
     public function edit(string $wikiId, string $pageId): ?Response
     {
+        if ($this->currentUser() === null) {
+            return $this->redirect('/login');
+        }
         $access = $this->wikiAccess();
-        $wiki = $access->wiki((int)$wikiId);
+        $wiki = $this->wikiForEditor((int)$wikiId);
         $access->require($wiki, 'edit');
         $page = $this->page((int)$wikiId, (int)$pageId);
         if ($page['deleted']) {
             throw new NotFoundException();
         }
+        $this->set('pageEditor', true);
         if ($page['content_format'] === 'markdown') {
             $page['body'] = RichText::markdown($page['body']);
         }
@@ -133,8 +146,9 @@ class WikiPagesController extends AppController
             $title = PageWriter::title($this->request->getData('title'));
             $body = PageWriter::body($this->request->getData('body'));
             $version = $this->version();
+            $isDraft = (string)$this->request->getData('submit_action') === 'draft';
             $user = $this->currentUser();
-            (new PageWriter($this->db()))->change($page, $user['id'], $title, $body, 'edit', $version);
+            (new PageWriter($this->db()))->change($page, $user['id'], $title, $body, 'edit', $version, 'html', $isDraft);
         } catch (InvalidArgumentException | ConflictException $exception) {
             $this->Flash->error($exception->getMessage());
             if ($exception instanceof ConflictException) {
@@ -246,18 +260,12 @@ class WikiPagesController extends AppController
         return $page;
     }
 
-    /** @return string */
-    private function cleanPath(string $path): string
+    /** @return array */
+    private function wikiForEditor(int $wikiId): array
     {
-        $parts = array_filter(explode('/', strtolower(trim($path))));
-        $clean = [];
-        foreach ($parts as $part) {
-            $slug = trim(preg_replace('/[^a-z0-9]+/i', '-', $part) ?: '', '-');
-            if ($slug !== '') {
-                $clean[] = $slug;
-            }
-        }
-        return implode('/', $clean);
+        $access = $this->wikiAccess();
+
+        return $access->wiki($wikiId);
     }
 
     /** @return int */

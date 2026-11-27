@@ -9,6 +9,23 @@ use InvalidArgumentException;
 
 class PageWriter
 {
+    /** @return string */
+    public static function slug(mixed $value): string
+    {
+        $title = self::title($value);
+        $slug = strtolower($title);
+        $slug = preg_replace('/[^a-z0-9]+/i', '-', $slug) ?: '';
+        $slug = trim($slug, '-');
+        if ($slug === '') {
+            throw new InvalidArgumentException('A valid page slug could not be generated from the title.');
+        }
+        if (strlen($slug) > 170) {
+            $slug = substr($slug, 0, 170);
+            $slug = rtrim($slug, '-');
+        }
+        return $slug;
+    }
+
     /** @param \Cake\Database\Connection $db Database connection. */
     public function __construct(private Connection $db)
     {
@@ -58,15 +75,16 @@ class PageWriter
     }
 
     /** @return int */
-    public function create(int $wikiId, int $userId, string $path, string $title, string $body): int
+    public function create(int $wikiId, int $userId, string $path, string $title, string $body, bool $isDraft = false): int
     {
-        return $this->db->transactional(function () use ($wikiId, $userId, $path, $title, $body): int {
+        return $this->db->transactional(function () use ($wikiId, $userId, $path, $title, $body, $isDraft): int {
             $now = gmdate('Y-m-d H:i:s');
             $statement = $this->db->insert('wiki_pages', [
                 'wiki_id' => $wikiId,
                 'path' => $path,
                 'title' => $title,
                 'body' => $body,
+                'is_draft' => (int)$isDraft,
                 'content_format' => 'html',
                 'created' => $now,
                 'modified' => $now,
@@ -87,8 +105,9 @@ class PageWriter
         string $operation,
         int $version,
         string $contentFormat = 'html',
+        bool $isDraft = false,
     ): void {
-        if (!in_array($operation, ['edit', 'delete', 'restore'], true)) {
+        if (!in_array($operation, ['edit', 'delete', 'restore', 'rename'], true)) {
             throw new InvalidArgumentException('Invalid page operation.');
         }
         if (!in_array($contentFormat, ['markdown', 'html'], true)) {
@@ -103,14 +122,15 @@ class PageWriter
             $operation,
             $version,
             $contentFormat,
+            $isDraft,
         ): void {
             $now = gmdate('Y-m-d H:i:s');
             $updated = $this->db->execute(
-                'UPDATE wiki_pages SET title = ?, body = ?, content_format = ?, deleted = ?,
+                'UPDATE wiki_pages SET title = ?, body = ?, content_format = ?, is_draft = ?, deleted = ?,
                 version = version + 1, modified = ?
                 WHERE id = ? AND wiki_id = ? AND version = ?',
                 [
-                    $title, $body, $contentFormat, $operation === 'delete' ? 1 : 0,
+                    $title, $body, $contentFormat, (int)$isDraft, $operation === 'delete' ? 1 : 0,
                     $now, $page['id'], $page['wiki_id'], $version,
                 ],
             );

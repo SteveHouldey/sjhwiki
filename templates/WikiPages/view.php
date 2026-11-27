@@ -1,5 +1,5 @@
 <?php $this->assign('title', $page['title']); ?>
-<?= $this->Html->css('highlight.min', ['block' => true]) ?>
+<?= $this->Html->css(['highlight.min', 'wiki-code', 'wiki-content'], ['block' => true]) ?>
 <?= $this->Html->script('wiki-highlight', ['block' => true, 'defer' => true]) ?>
 <?= $this->Html->script('wiki-download', ['block' => true, 'defer' => true]) ?>
 <nav class="navbar bg-body border-bottom py-2 sticky-top" style="top:98px" aria-label="Page breadcrumb">
@@ -25,7 +25,7 @@
 </nav>
 <div class="row g-0 min-vh-100">
     <main class="col bg-body-tertiary p-4 p-lg-5" aria-label="Page content">
-        <article class="card border-0 shadow-sm rounded-4 w-100 mx-auto">
+        <article class="card shadow-sm rounded-4 w-100 mx-auto">
             <div class="card-body p-4 p-md-5">
                 <section class="d-flex align-items-start justify-content-between gap-3 mb-4">
                     <div><p class="text-primary text-uppercase small fw-semibold mb-1"><?= h($wiki['name']) ?></p><h1 data-page-title><?= h($page['title']) ?></h1></div>

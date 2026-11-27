@@ -12,7 +12,7 @@
                     <?= $this->Html->link('Roles', '/wikis/' . $wiki['id'] . '/roles', ['class' => 'btn btn-outline-primary']) ?>
                 <?php endif; ?>
                 <?php if ($permissions['manage_wiki']): ?>
-                    <?= $this->Html->link('Settings', '/wikis/' . $wiki['id'] . '/settings', ['class' => 'btn btn-outline-primary']) ?>
+                    <?= $this->Html->link('Wiki settings', '/wikis/' . $wiki['id'] . '/settings', ['class' => 'btn btn-outline-primary']) ?>
                 <?php endif; ?>
                 <?php if ($permissions['create']): ?>
                     <?= $this->Html->link('New page', '/wikis/' . $wiki['id'] . '/pages/add', ['class' => 'btn btn-primary']) ?>

@@ -35,14 +35,20 @@
                         </div>
                     <?php endif ?>
                 </details>
-                <?php if (!empty($workspacePermissions['create'])): ?>
+                <?php $canManageWiki = $wikiId === (int)$activeWikiId && !empty($workspacePermissions['manage_wiki']); ?>
+                <?php if (!empty($workspacePermissions['create']) || $canManageWiki): ?>
                     <div class="dropdown position-absolute end-0 top-0">
                         <button class="btn btn-link px-0 text-body-secondary opacity-0 sidebar-row-actions" style="width:28px;height:32px" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="<?= h($workspaceWiki['name']) ?> options" title="<?= h($workspaceWiki['name']) ?> options">
                             <i class="bi bi-three-dots" aria-hidden="true"></i>
                         </button>
                         <ul class="dropdown-menu dropdown-menu-end">
-                            <li><button class="dropdown-item" type="button" data-sidebar-action="folder" data-action-url="/wikis/<?= $wikiId ?>/folders/add"><i class="bi bi-folder-plus me-2"></i>Add subgroup</button></li>
-                            <li><button class="dropdown-item" type="button" data-sidebar-action="page" data-action-url="/wikis/<?= $wikiId ?>/pages/add"><i class="bi bi-file-earmark-plus me-2"></i>Add page</button></li>
+                            <?php if (!empty($workspacePermissions['create'])): ?>
+                                <li><button class="dropdown-item" type="button" data-sidebar-action="folder" data-action-url="/wikis/<?= $wikiId ?>/folders/add"><i class="bi bi-folder-plus me-2"></i>Add subgroup</button></li>
+                                <li><button class="dropdown-item" type="button" data-sidebar-action="page" data-action-url="/wikis/<?= $wikiId ?>/pages/add"><i class="bi bi-file-earmark-plus me-2"></i>Add page</button></li>
+                            <?php endif ?>
+                            <?php if ($canManageWiki): ?>
+                                <li><?= $this->Html->link('Wiki settings', '/wikis/' . $wikiId . '/settings', ['class' => 'dropdown-item']) ?></li>
+                            <?php endif ?>
                         </ul>
                     </div>
                 <?php endif ?>
@@ -54,6 +60,7 @@
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <?= $this->Form->create(null, ['id' => 'workspace-action-form', 'novalidate' => true]) ?>
+            <input type="hidden" name="folder" id="workspace-action-folder" disabled>
             <div class="modal-header">
                 <h2 class="modal-title fs-5" id="workspaceActionModalLabel">Add item</h2>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>

@@ -1,0 +1,15 @@
+.editor-content pre, .editor-code-block, .code-block { background: #1e1e1e; border-radius: .375rem; color: #dcdcdc; }
+.editor-content pre { overflow-x: auto; padding: 1em; }
+.editor-content pre code { color: inherit; }
+.editor-code-block { margin: 1em 0; overflow: hidden; }
+.editor-code-block-header { border-bottom: 1px solid #484848; padding: .5em 1em; }
+.editor-code-block-header select { background: #383838; border: 1px solid #555; border-radius: 999px; color: #eee; font-size: .85em; font-weight: 600; max-width: 100%; padding: .2em .7em; }
+.editor-code-block pre { margin: 0; }
+.code-block { margin: 1em 0; overflow: hidden; }
+.code-block-header { align-items: center; border-bottom: 1px solid #484848; display: flex; gap: .75em; padding: .5em 1em; }
+.code-block-header > span:first-child { background: #383838; border: 1px solid #555; border-radius: 999px; color: #eee; font-size: .85em; font-weight: 600; padding: .2em .7em; }
+.code-block-status { flex: 1; }
+.code-block-copy { background: transparent; border: 1px solid #999; border-radius: .25rem; color: inherit; padding: .25em .6em; }
+.code-block pre { display: flex; margin: 0; overflow-x: auto; }
+.code-block pre code.hljs { flex: 1; min-width: 0; }
+.code-block-lines { color: #aaa; padding: 1em .75em 1em 1em; text-align: right; user-select: none; white-space: pre; }

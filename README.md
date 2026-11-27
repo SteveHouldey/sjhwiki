@@ -105,9 +105,13 @@ page creation, editing, deletion, history, restoring revisions, wiki settings,
 and role management. Roles with any permissions must include read access.
 Someone allowed to manage roles can grant any permission within that wiki.
 Application administrators can access every wiki.
+Application administrators and users with **Manage wiki settings** can change
+visibility after creation using **Wiki settings** on the wiki or its navigation
+menu. Making a wiki public allows anyone to read it.
 
-Registered users can read public wikis; a private wiki requires a role granting
-read access. Registration grants no private-wiki roles or editing permissions.
+Anyone can read public wikis; a private wiki requires a role granting read
+access unless the user is an application administrator. Registration grants no
+private-wiki roles or editing permissions.
 Administrators can add an email address to existing or administrator-created
 accounts. These accounts continue to work without verification, but need a
 verified address to use password recovery. An email change invalidates existing
@@ -147,20 +151,44 @@ headings, links, lists, tables, code, alignment and images. If JavaScript is
 unavailable, the form accepts HTML directly and still sanitizes it. Legacy
 Markdown revisions remain readable and can be restored as new HTML revisions.
 Search matches the stored source as well as visible text.
+Draft pages are marked with a **Draft** badge in the wiki navigation until
+they are published.
 
-Select a code block in the editor and use **Code language** to choose its
-syntax highlighting. Page views and revision previews show line numbers, the
+Use a group's options menu to add a page beneath it. The page slug entered
+there is combined with the group's path, so different groups can contain pages
+with the same slug.
+
+Use the language selector in a code block's header to choose its syntax
+highlighting. Page views and revision previews show line numbers, the
 language (or an automatic detection label for unlabelled legacy blocks), and
 a copy button. Copy requires a secure browser context (HTTPS or localhost) and
 clipboard permission; otherwise select and copy the code manually. These
 display controls are not stored in page content or Git exports.
 
-The table toolbar creates tables with 1–20 rows and columns (up to 200 cells),
-adds or removes rows and columns, toggles header rows, header columns and
-semantic footer rows, and merges or splits cells. Drag column borders to resize
-them. Select a body row when adding a row to a table with a footer; split
+On an empty top-level line, use the plus button to insert a heading, list,
+quote, code block, table, image or horizontal line. Hover over a block, or
+focus it with the keyboard, and use the handle at its left to edit it or move
+it up or down. Tables, lists and code blocks move as whole blocks. Select
+text or place the cursor before typing, then choose a
+color or use its adjacent button to apply the currently selected color.
+
+The table button opens a floating grid for choosing a table size (use the arrow keys
+and Enter with a keyboard); its custom-size section supports tables up to 20
+by 20 (at most 200 cells). Select a table
+to reveal its editing tools. These add or remove rows and columns, toggle header rows, header columns and
+semantic footer rows, and merge or split cells. Drag the highlighted column
+borders to resize them; wide tables can be scrolled horizontally in the editor.
+Select a body row when adding a row to a table with a footer; split
 vertically merged cells before changing the footer, and do not merge cells
-across its boundary.
+across its boundary. Use the font and size controls on selected cell text or
+before typing. Code blocks contain plain code with language-based coloring,
+not per-character rich-text formatting.
+
+The editor and code display have separate JavaScript bundles and stylesheets:
+`wiki-editor.js` and `wiki-editor.css` for editing, and `wiki-highlight.js`,
+`highlight.min.css` and `wiki-code.css` for displaying code blocks. The editor
+also loads the highlighting styles; `wiki-content.css` styles tables in both
+the editor and page views.
 
 Users with page creation or editing permission may upload JPEG, PNG, GIF or
 WebP images up to 20 MiB and 100 megapixels. The server verifies the content,
@@ -172,6 +200,12 @@ directory, set `WIKI_MEDIA_DIR` to its absolute path for both processes. All
 instances sharing a database must use the same media storage. Back up this
 directory alongside the database. Uploads are retained even if no page uses
 them, because historical revisions can still refer to them.
+
+In the editor, drag the handle on the bottom-right of an image to resize it
+without changing its proportions. The handle also supports the left and right
+arrow keys (hold Shift for larger steps). Images automatically fit the available
+width in the editor and page views; resizing changes display size, not the
+uploaded file.
 
 Configure PHP's `upload_max_filesize` to at least `20M`, `post_max_size` to
 more than `20M` (for example `21M`), and `memory_limit` to at least `256M`.

@@ -7,6 +7,7 @@
  * @var bool|null $fullWidthLanding
  * @var bool|null $accountScreen
  * @var bool|null $aboutPage
+ * @var bool|null $pageEditor
  * @var bool|null $wikiScreen
  */
 use Cake\Core\Configure;
@@ -98,6 +99,16 @@ $username = (string)($currentUser['username'] ?? '');
                         <?= $this->Html->link('<i class="bi bi-search me-1" aria-hidden="true"></i>Search', '/search', ['class' => 'nav-link text-nowrap', 'escape' => false]) ?>
                     </li>
                 </ul>
+                <?php if (!empty($pageEditor)): ?>
+                    <div class="ms-auto d-flex align-items-center gap-2">
+                        <button type="submit" form="wiki-page-form" name="submit_action" value="draft" class="btn btn-outline-primary btn-sm" onclick="document.getElementById('wiki-submit-action').value='draft'">
+                            <i class="bi bi-file-earmark-arrow-down me-1" aria-hidden="true"></i>Save draft
+                        </button>
+                        <button type="submit" form="wiki-page-form" name="submit_action" value="publish" class="btn btn-primary btn-sm" onclick="document.getElementById('wiki-submit-action').value='publish'">
+                            <i class="bi bi-floppy me-1" aria-hidden="true"></i>Save
+                        </button>
+                    </div>
+                <?php endif ?>
                 <?php if ($isAdmin): ?>
                     <div class="dropdown ms-auto">
                         <button class="btn btn-outline-primary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">

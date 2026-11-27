@@ -1,42 +1,36 @@
 import { Editor } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
-import Image from '@tiptap/extension-image';
 import { Table, TableKit } from '@tiptap/extension-table';
-import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight';
 import { all, createLowlight } from 'lowlight';
 import TextAlign from '@tiptap/extension-text-align';
 import { BackgroundColor, Color, FontFamily, FontSize, TextStyle } from '@tiptap/extension-text-style';
 import Subscript from '@tiptap/extension-subscript';
 import Superscript from '@tiptap/extension-superscript';
 import { FooterRow, mergeWithinSection, prepareTableContent, serializeTableContent, toggleFooter } from './table.js';
+import { installBlockControls } from './blocks.js';
+import { ResizableImage } from './image.js';
+import { createCodeBlock } from './code-block.js';
 
-const container = document.querySelector('#visual-editor');
-const form = document.querySelector('#wiki-page-form, #admin-settings-form');
-const textarea = form?.querySelector('textarea[name="body"], textarea[name="about_content"]');
-
-if (container && form && textarea) {
+export function createWikiEditor(container, textarea) {
+  const form = textarea.form;
   const status = container.querySelector('#editor-status');
   const fileInput = container.querySelector('#editor-image');
-  const saveButton = form.querySelector('button[type="submit"], button:not([type])');
   const toolbar = container.querySelector('.editor-toolbar');
+  const tableTools = toolbar.querySelector('.editor-table-tools');
+  const tableButton = toolbar.querySelector('[data-command="table"]');
   const linkPanel = container.querySelector('#editor-link-panel');
   const imagePanel = container.querySelector('#editor-image-panel');
   const tablePanel = container.querySelector('#editor-table-panel');
   const linkInput = container.querySelector('#editor-link-url');
   const imageInput = container.querySelector('#editor-image-url');
-  const languageSelect = toolbar.querySelector('[data-command="codeLanguage"]');
   const lowlight = createLowlight(all);
-  lowlight.listLanguages().filter((language) => language !== 'plaintext').sort().forEach((language) => {
-    languageSelect.add(new Option(language, language));
-  });
   const updateToolbar = (current) => {
-    const inCode = current.isActive('codeBlock');
-    const language = current.getAttributes('codeBlock').language || 'plaintext';
-    if (inCode && ![...languageSelect.options].some((option) => option.value === language)) {
-      languageSelect.add(new Option(language, language));
-    }
-    languageSelect.value = language;
-    languageSelect.disabled = !inCode;
+    tableTools.hidden = !current.isActive('table');
+    const textStyle = current.getAttributes('textStyle');
+    toolbar.querySelector('[data-command="fontFamily"]').value = textStyle.fontFamily || '';
+    toolbar.querySelector('[data-command="fontSize"]').value = textStyle.fontSize || '';
+    toolbar.querySelector('[data-command="heading"]').value = current.isActive('heading')
+      ? String(current.getAttributes('heading').level) : '0';
     toolbar.querySelectorAll('button[data-command]').forEach((button) => {
       const command = button.dataset.command;
       if (['bold', 'italic', 'underline', 'strike', 'subscript', 'superscript', 'bulletList',
@@ -49,10 +43,10 @@ if (container && form && textarea) {
     element: container.querySelector('#editor-content'),
     extensions: [
       StarterKit.configure({ link: { openOnClick: false }, codeBlock: false }),
-      CodeBlockLowlight.configure({ lowlight, defaultLanguage: 'plaintext' }),
-      Image,
+      createCodeBlock(lowlight),
+      ResizableImage,
       TableKit.configure({ table: false, tableRow: false }),
-      Table.configure({ resizable: true }),
+      Table.configure({ resizable: true, handleWidth: 8, cellMinWidth: 80 }),
       FooterRow,
       TextAlign.configure({ types: ['heading', 'paragraph'] }),
       TextStyle, Color, BackgroundColor, FontFamily, FontSize, Subscript, Superscript,
@@ -62,6 +56,7 @@ if (container && form && textarea) {
     onUpdate: ({ editor: current }) => { textarea.value = serializeTableContent(current); updateToolbar(current); },
     onSelectionUpdate: ({ editor: current }) => updateToolbar(current),
   });
+  updateToolbar(editor);
   textarea.value = serializeTableContent(editor);
   const textareaWrapper = textarea.closest('.mb-3') || textarea.parentElement;
   if (textareaWrapper) textareaWrapper.hidden = true;
@@ -78,6 +73,17 @@ if (container && form && textarea) {
   };
   const report = (message) => { status.textContent = message; };
   const tableCommand = (command) => report(command() ? '' : 'Select a table first.');
+  let colorSelection = null;
+  editor.on('transaction', ({ transaction }) => {
+    if (colorSelection) colorSelection = colorSelection.map(transaction.mapping);
+  });
+  const applyColor = (command, value, selection = null) => {
+    if (editor.isActive('codeBlock')) return report('Select text outside a code block to apply color.');
+    const chain = editor.chain().focus();
+    if (selection) chain.command(({ tr }) => { tr.setSelection(selection.resolve(tr.doc)); return true; });
+    const applied = command === 'color' ? chain.setColor(value).run() : chain.setBackgroundColor(value).run();
+    report(applied ? '' : 'Select text outside a code block to apply color.');
+  };
   const commands = {
     bold: () => editor.chain().focus().toggleBold().run(),
     italic: () => editor.chain().focus().toggleItalic().run(),
@@ -95,11 +101,14 @@ if (container && form && textarea) {
     left: () => editor.chain().focus().setTextAlign('left').run(),
     center: () => editor.chain().focus().setTextAlign('center').run(),
     right: () => editor.chain().focus().setTextAlign('right').run(),
+    applyColor: () => applyColor('color', toolbar.querySelector('[data-command="color"]').value),
+    applyBackgroundColor: () => applyColor('backgroundColor', toolbar.querySelector('[data-command="backgroundColor"]').value),
     link: () => {
       imagePanel.classList.add('d-none');
       imagePanel.classList.remove('d-flex');
       tablePanel.classList.add('d-none');
       tablePanel.classList.remove('d-flex');
+      tableButton.setAttribute('aria-expanded', 'false');
       linkInput.value = editor.getAttributes('link').href || '';
       linkPanel.classList.remove('d-none');
       linkPanel.classList.add('d-flex', 'flex-wrap', 'align-items-end', 'gap-2');
@@ -112,19 +121,28 @@ if (container && form && textarea) {
       linkPanel.classList.remove('d-flex');
       tablePanel.classList.add('d-none');
       tablePanel.classList.remove('d-flex');
-      imageInput.value = '';
+      tableButton.setAttribute('aria-expanded', 'false');
+      imageInput.value = editor.getAttributes('image').src || '';
       imagePanel.classList.remove('d-none');
       imagePanel.classList.add('d-flex', 'flex-wrap', 'align-items-end', 'gap-2');
       imageInput.focus();
     },
     table: () => {
+      if (!tablePanel.classList.contains('d-none')) {
+        container.querySelector('[data-panel-action="cancel-table"]').click();
+        return;
+      }
       linkPanel.classList.add('d-none');
       linkPanel.classList.remove('d-flex');
       imagePanel.classList.add('d-none');
       imagePanel.classList.remove('d-flex');
       tablePanel.classList.remove('d-none');
-      tablePanel.classList.add('d-flex', 'flex-wrap', 'align-items-end', 'gap-2');
-      container.querySelector('#editor-table-rows').focus();
+      tablePanel.style.transform = '';
+      const bounds = tablePanel.getBoundingClientRect();
+      const shift = Math.max(8 - bounds.left, Math.min(0, window.innerWidth - 8 - bounds.right));
+      tablePanel.style.transform = `translateX(${shift}px)`;
+      tableButton.setAttribute('aria-expanded', 'true');
+      container.querySelector('[data-table-row="1"][data-table-column="1"]').focus();
     },
     addRow: () => {
       if (editor.getAttributes('tableRow').footer) return report('Select a body row to add a row above the footer.');
@@ -142,12 +160,30 @@ if (container && form && textarea) {
     undo: () => editor.chain().focus().undo().run(),
     redo: () => editor.chain().focus().redo().run(),
   };
+  installBlockControls(editor, container.querySelector('#editor-content'), () => {
+    if (editor.isActive('image')) commands.image();
+  }, (type) => {
+    if (type === 'image') commands.image();
+    else if (tablePanel.classList.contains('d-none')) commands.table();
+    else container.querySelector('[data-table-row="1"][data-table-column="1"]').focus();
+  });
+  const rememberColorSelection = (event) => {
+    if (event.target.matches('input[type="color"]') && (event.type === 'pointerdown' || !colorSelection)) {
+      colorSelection = editor.state.selection.getBookmark();
+    }
+  };
+  toolbar.addEventListener('pointerdown', rememberColorSelection);
+  toolbar.addEventListener('focusin', rememberColorSelection);
+  editor.on('focus', () => { colorSelection = null; });
   toolbar.addEventListener('mousedown', (event) => {
-    if (event.target.closest('button')) event.preventDefault();
+    if (event.target.closest('button[data-command]')) event.preventDefault();
   });
   toolbar.addEventListener('click', (event) => {
     const button = event.target.closest('button[data-command]');
-    if (button && commands[button.dataset.command]) commands[button.dataset.command]();
+    if (button && commands[button.dataset.command]) {
+      commands[button.dataset.command]();
+      updateToolbar(editor);
+    }
   });
   toolbar.addEventListener('change', (event) => {
     const value = event.target.value;
@@ -164,12 +200,72 @@ if (container && form && textarea) {
         if (value) editor.chain().focus().setFontSize(value).run();
         else editor.chain().focus().unsetFontSize().run();
         break;
-      case 'color': editor.chain().focus().setColor(value).run(); break;
-      case 'backgroundColor': editor.chain().focus().setBackgroundColor(value).run(); break;
-      case 'codeLanguage': editor.chain().focus().updateAttributes('codeBlock', { language: value }).run(); break;
+      case 'color':
+      case 'backgroundColor': {
+        const selection = colorSelection;
+        colorSelection = null;
+        applyColor(event.target.dataset.command, value, selection);
+        break;
+      }
+    }
+    updateToolbar(editor);
+  });
+  const rowsInput = container.querySelector('#editor-table-rows');
+  const columnsInput = container.querySelector('#editor-table-columns');
+  const updateGrid = (rows, columns) => {
+    container.querySelector('#editor-table-size').textContent = `${rows} rows by ${columns} columns`;
+    tablePanel.querySelectorAll('[data-table-row]').forEach((cell) => {
+      cell.classList.toggle('is-selected',
+        Number(cell.dataset.tableRow) <= rows && Number(cell.dataset.tableColumn) <= columns);
+    });
+  };
+  updateGrid(Number(rowsInput.value), Number(columnsInput.value));
+  tablePanel.addEventListener('pointerover', (event) => {
+    const cell = event.target.closest('[data-table-row]');
+    if (cell) updateGrid(Number(cell.dataset.tableRow), Number(cell.dataset.tableColumn));
+  });
+  tablePanel.addEventListener('focusin', (event) => {
+    const cell = event.target.closest('[data-table-row]');
+    if (cell) {
+      tablePanel.querySelectorAll('[data-table-row]').forEach((item) => { item.tabIndex = item === cell ? 0 : -1; });
+      updateGrid(Number(cell.dataset.tableRow), Number(cell.dataset.tableColumn));
     }
   });
+  tablePanel.addEventListener('keydown', (event) => {
+    const cell = event.target.closest('[data-table-row]');
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      container.querySelector('[data-panel-action="cancel-table"]').click();
+    } else if (cell && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) {
+      event.preventDefault();
+      const row = Math.min(8, Math.max(1, Number(cell.dataset.tableRow) +
+        (event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0)));
+      const column = Math.min(8, Math.max(1, Number(cell.dataset.tableColumn) +
+        (event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0)));
+      tablePanel.querySelector(`[data-table-row="${row}"][data-table-column="${column}"]`).focus();
+    }
+  });
+  tablePanel.addEventListener('pointerleave', () => updateGrid(Number(rowsInput.value), Number(columnsInput.value)));
+  const dismissTablePanel = (event) => {
+    if (!tablePanel.classList.contains('d-none') &&
+        !tablePanel.contains(event.target) && !tableButton.contains(event.target)) {
+      tablePanel.classList.add('d-none');
+      tableButton.setAttribute('aria-expanded', 'false');
+    }
+  };
+  document.addEventListener('pointerdown', dismissTablePanel);
+  editor.on('destroy', () => document.removeEventListener('pointerdown', dismissTablePanel));
+  [rowsInput, columnsInput].forEach((input) => input.addEventListener('input', () => {
+    updateGrid(Number(rowsInput.value), Number(columnsInput.value));
+  }));
   container.addEventListener('click', (event) => {
+    const cell = event.target.closest('[data-table-row]');
+    if (cell) {
+      rowsInput.value = cell.dataset.tableRow;
+      columnsInput.value = cell.dataset.tableColumn;
+      container.querySelector('[data-panel-action="insert-table"]').click();
+      return;
+    }
     const action = event.target.closest('[data-panel-action]')?.dataset.panelAction;
     if (action === 'cancel-link' || action === 'cancel-image' || action === 'cancel-table') {
       linkPanel.classList.add('d-none');
@@ -178,6 +274,7 @@ if (container && form && textarea) {
       imagePanel.classList.remove('d-flex');
       tablePanel.classList.add('d-none');
       tablePanel.classList.remove('d-flex');
+      tableButton.setAttribute('aria-expanded', 'false');
       editor.commands.focus();
     } else if (action === 'apply-link') {
       const value = linkInput.value.trim();
@@ -190,7 +287,8 @@ if (container && form && textarea) {
     } else if (action === 'apply-image') {
       const value = imageInput.value.trim();
       if (!safeUrl(value, true)) return report('Enter a valid http or https image URL.');
-      editor.chain().focus().setImage({ src: value }).run();
+      if (editor.isActive('image')) editor.chain().focus().updateAttributes('image', { src: value }).run();
+      else editor.chain().focus().setImage({ src: value }).run();
       imagePanel.classList.add('d-none');
       imagePanel.classList.remove('d-flex');
       report('');
@@ -207,6 +305,8 @@ if (container && form && textarea) {
       }
       tablePanel.classList.add('d-none');
       tablePanel.classList.remove('d-flex');
+      tableButton.setAttribute('aria-expanded', 'false');
+      updateToolbar(editor);
       report('');
     }
   });
@@ -230,7 +330,9 @@ if (container && form && textarea) {
     const token = form.querySelector('input[name="_csrfToken"]')?.value;
     const data = new FormData();
     data.append('image', file);
-    saveButton.disabled = true;
+    const saveButtons = [...document.querySelectorAll('button[type="submit"], input[type="submit"]')]
+      .filter((button) => button.form === form && !button.disabled);
+    saveButtons.forEach((button) => { button.disabled = true; });
     report('Uploading image...');
     try {
       const response = await fetch(container.dataset.uploadUrl, {
@@ -246,7 +348,7 @@ if (container && form && textarea) {
     } catch (error) {
       report(error instanceof Error ? error.message : 'Image upload failed.');
     } finally {
-      saveButton.disabled = false;
+      saveButtons.forEach((button) => { button.disabled = false; });
       fileInput.value = '';
     }
   });
@@ -257,4 +359,10 @@ if (container && form && textarea) {
       report('Page content must be at most 60,000 bytes. Images are stored separately.');
     }
   });
+  return editor;
 }
+
+const container = document.querySelector('#visual-editor');
+const form = document.querySelector('#wiki-page-form, #admin-settings-form');
+const textarea = form?.querySelector('textarea[name="body"], textarea[name="about_content"]');
+if (container && form && textarea) createWikiEditor(container, textarea);

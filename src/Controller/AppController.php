@@ -99,7 +99,7 @@ class AppController extends Controller
             }
             if ($activeWikiId > 0) {
                 $pages = $this->db()->execute(
-                    'SELECT id, path, title FROM wiki_pages WHERE wiki_id = ? AND deleted = 0 ORDER BY path',
+                    'SELECT id, path, title, is_draft FROM wiki_pages WHERE wiki_id = ? AND deleted = 0 ORDER BY path',
                     [$activeWikiId],
                 )->fetchAll('assoc');
                 foreach ($pages as $page) {
@@ -139,6 +139,7 @@ class AppController extends Controller
                         'create' => $access->can($wiki, 'create'),
                         'delete' => $access->can($wiki, 'delete'),
                         'edit' => $access->can($wiki, 'edit'),
+                        'manage_wiki' => $access->can($wiki, 'manage_wiki'),
                     ];
                 }
             }

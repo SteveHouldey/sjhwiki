@@ -88,6 +88,187 @@ class WikiWorkflowTest extends TestCase
         $this->assertResponseCode(404);
     }
 
+    public function testWikiVisibilityCanBeChangedByManagersAndAdmins(): void
+    {
+        $db = ConnectionManager::get('test');
+        $wiki = $this->wiki('visibility', false);
+        $page = $this->page($wiki, 'intro', 'Visibility needle', 'Example content');
+        $manager = $this->user('wiki-manager');
+        $reader = $this->user('wiki-reader');
+        $admin = $this->user('visibility-admin');
+        $db->update('users', ['is_admin' => 1], ['id' => $admin]);
+        $this->role($wiki, $manager, ['read', 'manage_wiki']);
+        $this->role($wiki, $reader, ['read']);
+
+        $this->session(['Auth' => $manager, 'AuthVersion' => 1]);
+        $this->get('/wikis/' . $wiki);
+        $this->assertResponseContains('Wiki settings');
+        $html = new \DOMDocument();
+        $html->loadHTML((string)$this->_response->getBody(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($html);
+        $this->assertGreaterThan(0, $xpath->query(
+            "//a[@href='/wikis/$wiki/settings' and contains(@class, 'dropdown-item')]",
+        )->length);
+        $this->get('/wikis/' . $wiki . '/settings');
+        $this->assertResponseOk();
+        $this->assertResponseContains('Wiki visibility');
+        $this->assertResponseContains('Private wikis are available to administrators and users with a role granting read access.');
+        $html->loadHTML((string)$this->_response->getBody(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($html);
+        $this->assertSame(1, $xpath->query("//select[@name='is_public']/option[@value='0' and @selected]")->length);
+        $this->post('/wikis/' . $wiki . '/settings', ['name' => 'Visibility', 'is_public' => 'invalid']);
+        $this->assertResponseContains('Choose whether this wiki is private or public.');
+        $this->assertSame(0, (int)$db->execute('SELECT is_public FROM wikis WHERE id = ?', [$wiki])->fetchColumn(0));
+        $this->post('/wikis/' . $wiki . '/settings', ['name' => 'Visibility', 'is_public' => '1']);
+        $this->assertRedirect('/wikis/' . $wiki);
+        $this->get('/wikis/' . $wiki . '/settings');
+        $html->loadHTML((string)$this->_response->getBody(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($html);
+        $this->assertSame(1, $xpath->query("//select[@name='is_public']/option[@value='1' and @selected]")->length);
+        $this->post('/wikis/' . $wiki . '/settings', ['name' => '', 'is_public' => '1']);
+        $this->assertResponseContains('A wiki name of at most 150 characters is required.');
+        $html->loadHTML((string)$this->_response->getBody(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($html);
+        $this->assertSame(1, $xpath->query("//select[@name='is_public']/option[@value='1' and @selected]")->length);
+
+        $this->session(['Auth' => null, 'AuthVersion' => null]);
+        $this->get('/wikis/' . $wiki . '/pages/' . $page);
+        $this->assertResponseOk();
+        $this->get('/search?q=Visibility%20needle');
+        $this->assertResponseContains('Visibility needle');
+
+        $this->session(['Auth' => $reader, 'AuthVersion' => 1]);
+        $this->get('/wikis/' . $wiki . '/settings');
+        $this->assertResponseCode(403);
+        $this->post('/wikis/' . $wiki . '/settings', ['name' => 'Visibility', 'is_public' => '0']);
+        $this->assertResponseCode(403);
+        $this->assertSame(1, (int)$db->execute('SELECT is_public FROM wikis WHERE id = ?', [$wiki])->fetchColumn(0));
+
+        $this->session(['Auth' => $admin, 'AuthVersion' => 1]);
+        $this->post('/wikis/' . $wiki . '/settings', ['name' => 'Visibility', 'is_public' => '0']);
+        $this->assertRedirect('/wikis/' . $wiki);
+        $this->session(['Auth' => null, 'AuthVersion' => null]);
+        $this->get('/wikis/' . $wiki . '/pages/' . $page);
+        $this->assertResponseCode(404);
+        $this->get('/search?q=Visibility%20needle');
+        $this->assertResponseNotContains('/wikis/' . $wiki . '/pages/' . $page);
+        $this->session(['Auth' => $manager, 'AuthVersion' => 1]);
+        $this->get('/wikis/' . $wiki . '/pages/' . $page);
+        $this->assertResponseOk();
+    }
+
+    public function testDraftPagesAreMarkedInNavigationUntilPublished(): void
+    {
+        $db = ConnectionManager::get('test');
+        $wiki = $this->wiki('draft-navigation', false);
+        $user = $this->user('draft-writer');
+        $this->role($wiki, $user, ['read', 'create', 'edit']);
+        $this->session(['Auth' => $user, 'AuthVersion' => 1]);
+
+        foreach (['parent', 'parent/child'] as $path) {
+            $this->post('/wikis/' . $wiki . '/pages/add', [
+                'path' => $path, 'title' => ucfirst(basename($path)), 'body' => 'Content',
+                'submit_action' => 'draft',
+            ]);
+            $this->assertRedirect();
+        }
+        $pages = $db->execute('SELECT id, path FROM wiki_pages WHERE wiki_id = ? ORDER BY path', [$wiki])
+            ->fetchAll('assoc');
+        $parentId = (int)$pages[0]['id'];
+        $childId = (int)$pages[1]['id'];
+        $this->get('/wikis/' . $wiki);
+        $html = new \DOMDocument();
+        $html->loadHTML((string)$this->_response->getBody(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($html);
+        foreach ([$parentId, $childId] as $pageId) {
+            $badges = $xpath->query(
+                "//a[@href='/wikis/$wiki/pages/$pageId']/following-sibling::span[contains(@class, 'badge') and text()='Draft']",
+            );
+            $this->assertGreaterThan(0, $badges->length);
+        }
+
+        $this->post('/wikis/' . $wiki . '/pages/' . $parentId . '/edit', [
+            'version' => 1, 'title' => 'Parent', 'body' => 'Content', 'submit_action' => 'publish',
+        ]);
+        $this->assertRedirect();
+        $this->get('/wikis/' . $wiki);
+        $html->loadHTML((string)$this->_response->getBody(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($html);
+        $this->assertSame(0, $xpath->query(
+            "//a[@href='/wikis/$wiki/pages/$parentId']/following-sibling::span[contains(@class, 'badge') and text()='Draft']",
+        )->length);
+        $this->assertGreaterThan(0, $xpath->query(
+            "//a[@href='/wikis/$wiki/pages/$childId']/following-sibling::span[contains(@class, 'badge') and text()='Draft']",
+        )->length);
+        $this->post('/wikis/' . $wiki . '/pages/' . $parentId . '/edit', [
+            'version' => 2, 'title' => 'Parent', 'body' => 'Content', 'submit_action' => 'draft',
+        ]);
+        $this->assertRedirect();
+        $this->get('/wikis/' . $wiki);
+        $html->loadHTML((string)$this->_response->getBody(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($html);
+        $this->assertGreaterThan(0, $xpath->query(
+            "//a[@href='/wikis/$wiki/pages/$parentId']/following-sibling::span[contains(@class, 'badge') and text()='Draft']",
+        )->length);
+    }
+
+    public function testCreatingPagesFromGroupsPreservesTheirPaths(): void
+    {
+        $db = ConnectionManager::get('test');
+        $wiki = $this->wiki('group-pages', false);
+        $user = $this->user('group-writer');
+        $this->role($wiki, $user, ['read', 'create', 'edit']);
+        $this->session(['Auth' => $user, 'AuthVersion' => 1]);
+
+        $this->get('/wikis/' . $wiki . '/pages/add?folder=guides%2Fsetup_group&path=intro&title=Introduction');
+        $this->assertResponseOk();
+        $this->assertResponseContains('name="folder" value="guides/setup_group"');
+        $this->assertResponseContains('name="path"');
+        $this->assertResponseContains('value="intro"');
+
+        $this->post('/wikis/' . $wiki . '/pages/add', [
+            'folder' => 'guides/setup_group', 'path' => 'intro', 'title' => 'Introduction', 'body' => 'First',
+        ]);
+        $this->assertRedirect();
+        $this->post('/wikis/' . $wiki . '/pages/add', [
+            'folder' => 'other', 'path' => 'intro', 'title' => 'Introduction', 'body' => 'Second',
+        ]);
+        $this->assertRedirect();
+        $this->post('/wikis/' . $wiki . '/pages/add', ['title' => 'Introduction', 'body' => 'Root']);
+        $this->assertRedirect();
+        $paths = $db->execute('SELECT path FROM wiki_pages WHERE wiki_id = ? ORDER BY path', [$wiki])
+            ->fetchAll('assoc');
+        $this->assertSame(
+            ['guides/setup_group/intro', 'introduction', 'other/intro'],
+            array_column($paths, 'path'),
+        );
+        $this->get('/wikis/' . $wiki);
+        $this->assertResponseContains('data-path="guides/setup_group"');
+
+        $this->post('/wikis/' . $wiki . '/pages/add', [
+            'folder' => 'guides/setup_group', 'path' => 'intro', 'title' => 'Introduction', 'body' => 'Retry',
+        ]);
+        $this->assertResponseContains('This path is already used');
+        $this->assertResponseContains('name="folder" value="guides/setup_group"');
+        $this->assertResponseContains('name="path"');
+        $this->assertResponseContains('value="intro"');
+        $this->assertResponseContains('Retry');
+        $this->post('/wikis/' . $wiki . '/pages/add', [
+            'folder' => 'guides/setup_group', 'path' => 'intro-2', 'title' => 'Introduction', 'body' => 'Retry',
+        ]);
+        $this->assertRedirect();
+        $this->assertSame(
+            'guides/setup_group/intro-2',
+            $db->execute('SELECT path FROM wiki_pages WHERE wiki_id = ? AND body = ?', [$wiki, 'Retry'])->fetch('assoc')['path'],
+        );
+
+        $this->post('/wikis/' . $wiki . '/pages/add', [
+            'folder' => 'invalid group', 'path' => 'intro', 'title' => 'Introduction', 'body' => 'Invalid',
+        ]);
+        $this->assertResponseContains('Paths must use lowercase');
+        $this->assertSame(4, count($db->execute('SELECT id FROM wiki_pages WHERE wiki_id = ?', [$wiki])->fetchAll()));
+    }
+
     public function testEditingHistoryRestoreAndHtmlSafety(): void
     {
         $db = ConnectionManager::get('test');
@@ -100,6 +281,8 @@ class WikiWorkflowTest extends TestCase
             'path' => 'guides/start',
             'title' => 'Start',
             'body' => '<h1>Safe</h1><p><span style="font-size:24px;color:#ff0000"><strong>Bold</strong></span>' .
+                '<span style="color: rgb(38, 52, 69); background-color: rgb(255, 245, 157);">Colored</span>' .
+                '<img src="/img/example.png" alt="Example" width="320">' .
                 '<script>alert(1)</script>' .
                 '<a href="javascript:alert(1)">bad</a><img src="x" onerror="alert(1)"></p>',
         ]);
@@ -112,9 +295,17 @@ class WikiWorkflowTest extends TestCase
         $this->assertResponseContains('<strong>Bold</strong>');
         $this->assertResponseContains('font-size:24px');
         $this->assertResponseContains('color:#ff0000');
+        $this->assertResponseContains('color:rgb(38,52,69)');
+        $this->assertResponseContains('background-color:rgb(255,245,157)');
+        $this->assertResponseContains('width="320"');
         $this->assertResponseNotContains('<script>alert');
         $this->assertResponseNotContains('href="javascript:');
         $this->assertResponseNotContains('onerror=');
+
+        $this->get('/wikis/' . $wiki . '/pages/' . $pageId . '/edit');
+        $this->assertResponseOk();
+        $this->assertResponseContains('Save draft');
+        $this->assertResponseContains('Save</button>');
 
         $this->post('/wikis/' . $wiki . '/pages/' . $pageId . '/edit', [
             'version' => 1,

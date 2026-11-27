@@ -1,5 +1,5 @@
 <?php $this->assign('title', 'Page history'); ?>
-<?= $this->Html->css('highlight.min', ['block' => true]) ?>
+<?= $this->Html->css(['highlight.min', 'wiki-code', 'wiki-content'], ['block' => true]) ?>
 <?= $this->Html->script('wiki-highlight', ['block' => true, 'defer' => true]) ?>
 <nav class="small text-body-secondary mb-3"><?= $this->Html->link($wiki['name'], '/wikis/' . $wiki['id']) ?> / <?= h($page['path']) ?></nav>
 <section class="card shadow-sm">

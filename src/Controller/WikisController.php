@@ -89,8 +89,9 @@ class WikisController extends AppController
         $access = $this->wikiAccess();
         $wiki = $access->wiki((int)$wikiId);
         $pages = $this->db()->execute(
-            'SELECT id, path, title, modified FROM wiki_pages WHERE wiki_id = ? AND deleted = 0 ORDER BY path',
-            [(int)$wikiId],
+            'SELECT id, path, title, is_draft, modified FROM wiki_pages WHERE wiki_id = ? AND deleted = 0
+             AND (is_draft = 0 OR ? = 1) ORDER BY path',
+            [(int)$wikiId, $access->can($wiki, 'edit') ? 1 : 0],
         )->fetchAll('assoc');
         $tree = WikiTree::build($pages);
         $deletedPages = [];
@@ -119,6 +120,10 @@ class WikisController extends AppController
         }
         try {
             $name = $this->wikiName($this->request->getData('name'));
+            $visibility = $this->request->getData('is_public');
+            if (!is_string($visibility) || !in_array($visibility, ['0', '1'], true)) {
+                throw new InvalidArgumentException('Choose whether this wiki is private or public.');
+            }
         } catch (InvalidArgumentException $exception) {
             $this->Flash->error($exception->getMessage());
 
@@ -126,7 +131,7 @@ class WikisController extends AppController
         }
         $this->db()->update('wikis', [
             'name' => $name,
-            'is_public' => (int)($this->request->getData('is_public') === '1'),
+            'is_public' => (int)$visibility,
             'modified' => gmdate('Y-m-d H:i:s'),
         ], ['id' => (int)$wikiId]);
         $this->Flash->success('Wiki settings saved.');

@@ -13,14 +13,17 @@
                 <?php if ($nodeChildren): ?>
                     <div class="d-flex align-items-start wiki-tree-row position-relative" data-sidebar-hover-row>
                         <details class="wiki-tree-branch w-100">
-                            <summary class="d-flex align-items-center gap-2" style="height:32px">
+                            <summary class="d-flex align-items-center gap-2 pe-5" style="height:32px">
                                 <i class="bi bi-folder text-body-secondary wiki-folder-closed" aria-hidden="true"></i>
                                 <i class="bi bi-folder2-open text-body-secondary wiki-folder-open" aria-hidden="true"></i>
                                 <?= $this->Html->link(
                                     $nodePage['title'],
                                     '/wikis/' . $wikiId . '/pages/' . $nodePage['id'],
-                                    ['class' => 'text-decoration-none flex-grow-1'],
+                                    ['class' => 'text-decoration-none text-truncate'],
                                 ) ?>
+                                <?php if (!empty($nodePage['is_draft'])): ?>
+                                    <span class="badge text-bg-warning flex-shrink-0">Draft</span>
+                                <?php endif ?>
                             </summary>
                             <div class="ms-4 ps-2 border-start mt-0">
                                 <?= $this->element('wiki_tree', ['nodes' => $nodeChildren, 'wikiId' => $wikiId]) ?>
@@ -54,8 +57,11 @@
                             <?= $this->Html->link(
                                 $nodePage['title'],
                                 '/wikis/' . $wikiId . '/pages/' . $nodePage['id'],
-                                ['class' => 'text-decoration-none'],
+                                ['class' => 'text-decoration-none text-truncate'],
                             ) ?>
+                            <?php if (!empty($nodePage['is_draft'])): ?>
+                                <span class="badge text-bg-warning flex-shrink-0">Draft</span>
+                            <?php endif ?>
                         </span>
                         <?php if (!empty($workspacePermissions['edit']) || !empty($workspacePermissions['delete'])): ?>
                             <div class="dropdown position-absolute end-0 top-0">

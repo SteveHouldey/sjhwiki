@@ -83,6 +83,7 @@ if (workspaceModalElement && workspaceForm && window.bootstrap) {
   const nameInput = workspaceModalElement.querySelector('#workspace-action-name');
   const pageTitleInput = workspaceModalElement.querySelector('#workspace-action-title');
   const pathInput = workspaceModalElement.querySelector('#workspace-action-path');
+  const folderInput = workspaceModalElement.querySelector('#workspace-action-folder');
   const pathLabel = workspaceModalElement.querySelector('[data-workspace-path-label]');
   const pathPrefix = workspaceModalElement.querySelector('[data-workspace-path-prefix]');
   const submit = workspaceModalElement.querySelector('[data-workspace-submit]');
@@ -137,9 +138,8 @@ if (workspaceModalElement && workspaceForm && window.bootstrap) {
       if (isFolder && button.dataset.parent) {
         actionUrl += `?parent=${encodeURIComponent(button.dataset.parent)}`;
       }
-      if (isPage && button.dataset.path) {
-        actionUrl += `?folder=${encodeURIComponent(button.dataset.path)}`;
-      }
+      folderInput.disabled = !isPage || !button.dataset.path;
+      folderInput.value = isPage ? button.dataset.path || '' : '';
       workspaceForm.action = actionUrl;
       workspaceForm.method = isPage ? 'get' : 'post';
       nameInput.value = isRenameFolder ? button.dataset.name || '' : '';
