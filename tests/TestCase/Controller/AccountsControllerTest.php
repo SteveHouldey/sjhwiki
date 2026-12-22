@@ -176,6 +176,9 @@ class AccountsControllerTest extends TestCase
         $now = gmdate('Y-m-d H:i:s');
         $insert = $db->insert('users', [
             'username' => 'editor',
+            'email' => 'editor@example.com',
+            'first_name' => 'Eddy',
+            'last_name' => 'Editor',
             'password' => (new DefaultPasswordHasher())->hash('a long password'),
             'is_admin' => true,
             'active' => true,
@@ -184,10 +187,10 @@ class AccountsControllerTest extends TestCase
         ]);
         $id = (int)$insert->lastInsertId('users');
 
-        $this->post('/login', ['username' => 'editor', 'password' => 'incorrect password']);
+        $this->post('/login', ['email' => 'editor@example.com', 'password' => 'incorrect password']);
         $this->assertResponseOk();
-        $this->assertResponseContains('Invalid username or password.');
-        $this->post('/login', ['username' => 'editor', 'password' => 'a long password']);
+        $this->assertResponseContains('Invalid email or password.');
+        $this->post('/login', ['email' => 'editor@example.com', 'password' => 'a long password']);
         $this->assertRedirect('/');
 
         $this->session(['Auth' => $id, 'AuthVersion' => 1]);
@@ -196,6 +199,27 @@ class AccountsControllerTest extends TestCase
         $db->execute('UPDATE users SET auth_version = auth_version + 1 WHERE id = ?', [$id]);
         $this->get('/admin/users');
         $this->assertResponseCode(403);
+    }
+
+    public function testSignedInNavbarIncludesLogoutForm(): void
+    {
+        $db = ConnectionManager::get('test');
+        $now = gmdate('Y-m-d H:i:s');
+        $insert = $db->insert('users', [
+            'username' => 'logout-navbar',
+            'password' => (new DefaultPasswordHasher())->hash('a long password'),
+            'is_admin' => false,
+            'active' => true,
+            'created' => $now,
+            'modified' => $now,
+        ]);
+        $id = (int)$insert->lastInsertId('users');
+        $this->session(['Auth' => $id, 'AuthVersion' => 1]);
+
+        $this->get('/');
+        $this->assertResponseOk();
+        $this->assertResponseContains('action="/logout"');
+        $this->assertResponseContains('Sign out');
     }
 
     public function testLogoutClearsSessionAndRedirectsHome(): void
@@ -223,7 +247,7 @@ class AccountsControllerTest extends TestCase
     {
         for ($attempt = 0; $attempt < 5; $attempt++) {
             $this->post('/login', ['username' => 'unknown', 'password' => 'incorrect password']);
-            $this->assertResponseContains('Invalid username or password.');
+            $this->assertResponseContains('Invalid email or password.');
         }
         $this->post('/login', ['username' => 'unknown', 'password' => 'incorrect password']);
         $this->assertResponseContains('Too many sign-in attempts.');

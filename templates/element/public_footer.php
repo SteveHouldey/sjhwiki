@@ -21,7 +21,9 @@
                 <h2 class="h6 text-uppercase mb-3">Account</h2>
                 <ul class="list-unstyled mb-0 d-grid gap-2">
                     <li><?= $this->Html->link('Sign in', '/login', ['class' => 'link-light link-offset-2 link-underline-opacity-0 link-underline-opacity-100-hover']) ?></li>
-                    <li><?= $this->Html->link('Create an account', '/register', ['class' => 'link-light link-offset-2 link-underline-opacity-0 link-underline-opacity-100-hover']) ?></li>
+                    <?php if (\Cake\Core\Configure::read('Wiki.registrationEnabled', true)): ?>
+                        <li><?= $this->Html->link('Create an account', '/register', ['class' => 'link-light link-offset-2 link-underline-opacity-0 link-underline-opacity-100-hover']) ?></li>
+                    <?php endif ?>
                     <li><?= $this->Html->link('Forgot password', '/forgot-password', ['class' => 'link-light link-offset-2 link-underline-opacity-0 link-underline-opacity-100-hover']) ?></li>
                     <li><?= $this->Html->link('Resend verification', '/resend-verification', ['class' => 'link-light link-offset-2 link-underline-opacity-0 link-underline-opacity-100-hover']) ?></li>
                 </ul>

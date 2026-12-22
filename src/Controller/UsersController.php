@@ -18,7 +18,7 @@ class UsersController extends AppController
     {
         $this->requireAdmin();
         $users = $this->db()->execute(
-            'SELECT id, username, email, email_verified, is_admin, active FROM users ORDER BY username',
+            'SELECT id, username, first_name, last_name, email, email_verified, is_admin, active FROM users ORDER BY username',
         )->fetchAll('assoc');
         $this->set(compact('users'));
     }
@@ -35,6 +35,14 @@ class UsersController extends AppController
             $username = AccountInput::username($this->request->getData('username'));
             $email = $this->request->getData('email');
             $email = $email === '' || $email === null ? null : AccountInput::email($email);
+            $submittedFirst = $this->request->getData('first_name');
+            $submittedLast = $this->request->getData('last_name');
+            $firstName = is_string($submittedFirst) && trim($submittedFirst) !== ''
+                ? AccountInput::name($submittedFirst, 'First name')
+                : ucfirst(preg_replace('/[^a-z]+/i', ' ', strtolower($username)) ?: 'Member');
+            $lastName = is_string($submittedLast) && trim($submittedLast) !== ''
+                ? AccountInput::name($submittedLast, 'Last name')
+                : 'Member';
             $password = AccountInput::password($this->request->getData('password'));
             if ($password !== $this->request->getData('password_confirm')) {
                 throw new InvalidArgumentException('Passwords do not match.');
@@ -56,6 +64,8 @@ class UsersController extends AppController
             $result = $this->db()->insert('users', [
                 'username' => $username,
                 'email' => $email,
+                'first_name' => $firstName,
+                'last_name' => $lastName,
                 'password' => (new DefaultPasswordHasher())->hash($password),
                 'is_admin' => (int)($this->request->getData('is_admin') === '1'),
                 'active' => 1,
@@ -92,7 +102,7 @@ class UsersController extends AppController
     {
         $current = $this->requireAdmin();
         $user = $this->db()->execute(
-            'SELECT id, username, email, email_verified, verification_required, is_admin, active
+            'SELECT id, username, email, first_name, last_name, email_verified, verification_required, is_admin, active
              FROM users WHERE id = ?',
             [(int)$id],
         )->fetch('assoc');
@@ -115,6 +125,14 @@ class UsersController extends AppController
         $password = $this->request->getData('password');
         $changes = ['is_admin' => (int)$isAdmin, 'active' => (int)$active, 'modified' => gmdate('Y-m-d H:i:s')];
         try {
+            $submittedFirst = $this->request->getData('first_name');
+            $submittedLast = $this->request->getData('last_name');
+            $changes['first_name'] = is_string($submittedFirst) && trim($submittedFirst) !== ''
+                ? AccountInput::name($submittedFirst, 'First name')
+                : (string)($user['first_name'] ?? '');
+            $changes['last_name'] = is_string($submittedLast) && trim($submittedLast) !== ''
+                ? AccountInput::name($submittedLast, 'Last name')
+                : (string)($user['last_name'] ?? '');
             $email = $this->request->getData('email', $user['email']);
             $email = $email === '' || $email === null ? null : AccountInput::email($email);
             if (!$email && $user['verification_required']) {

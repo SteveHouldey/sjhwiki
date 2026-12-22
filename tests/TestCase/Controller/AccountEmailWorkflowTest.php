@@ -66,7 +66,7 @@ class AccountEmailWorkflowTest extends TestCase
             [$user['id']],
         )->fetchColumn(0));
         $this->post('/login', ['username' => 'new-reader', 'password' => 'a long password']);
-        $this->assertResponseContains('Invalid username or password.');
+        $this->assertResponseContains('Invalid email or password.');
         $this->session(['Auth' => (int)$user['id'], 'AuthVersion' => 1]);
         $this->get('/');
         $this->assertResponseContains('A better home for everything you know');
@@ -301,6 +301,7 @@ class AccountEmailWorkflowTest extends TestCase
     {
         $this->post('/register', [
             'username' => 'new-reader', 'email' => 'Reader@example.com',
+            'first_name' => 'New', 'last_name' => 'Reader',
             'password' => 'a long password', 'password_confirm' => 'a long password',
         ]);
     }

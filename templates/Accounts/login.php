@@ -22,8 +22,8 @@
     <?= $this->Flash->render() ?>
     <?= $this->Form->create(null) ?>
     <div class="form-floating mb-3">
-        <input type="text" class="form-control" id="login-username" name="username" placeholder="Username" required autocomplete="username">
-        <label for="login-username">Username</label>
+        <input type="email" class="form-control" id="login-email" name="email" placeholder="Email address" required autocomplete="email" maxlength="254">
+        <label for="login-email">Email address</label>
     </div>
     <div class="form-floating mb-3">
         <input type="password" class="form-control" id="login-password" name="password" placeholder="Password" required autocomplete="current-password">

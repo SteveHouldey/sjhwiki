@@ -219,6 +219,8 @@ class AppController extends Controller
         return [
             'id' => (int)$identity['id'],
             'username' => (string)$identity['username'],
+            'first_name' => (string)($identity['first_name'] ?? ''),
+            'last_name' => (string)($identity['last_name'] ?? ''),
             'is_admin' => (bool)$identity['is_admin'],
         ];
     }

@@ -6,10 +6,11 @@
         <?= $this->Html->link('Add user', '/admin/users/add', ['class' => 'btn btn-primary']) ?>
     </div>
     <table class="table table-striped align-middle">
-        <thead><tr><th>Username</th><th>Email</th><th>Application administrator</th><th>Status</th><th></th></tr></thead>
+        <thead><tr><th>Name</th><th>Username</th><th>Email</th><th>Application administrator</th><th>Status</th><th></th></tr></thead>
         <tbody>
         <?php foreach ($users as $user): ?>
             <tr>
+                <td><?= h(trim(($user['first_name'] ?? '') . ' ' . ($user['last_name'] ?? '')) ?: 'Not set') ?></td>
                 <td><?= h($user['username']) ?></td>
                 <td><?= h($user['email'] ?? 'Not set') ?><?= $user['email'] && !$user['email_verified'] ? ' (unverified)' : '' ?></td>
                 <td><?= $user['is_admin'] ? 'Yes' : 'No' ?></td>

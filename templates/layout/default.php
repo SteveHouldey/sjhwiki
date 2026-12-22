@@ -19,6 +19,20 @@ $pageTitle = trim((string)$this->fetch('title'));
 $hasSidebar = !empty($currentUser) && empty($hideSidebar);
 $isAdmin = !empty($currentUser['is_admin']);
 $username = (string)($currentUser['username'] ?? '');
+$firstName = (string)($currentUser['first_name'] ?? '');
+$lastName = (string)($currentUser['last_name'] ?? '');
+$initials = '';
+if ($firstName !== '' || $lastName !== '') {
+    $initials = strtoupper(substr($firstName, 0, 1) . substr($lastName, 0, 1));
+} else {
+    $initialParts = preg_split('/[\s._-]+/', trim($username)) ?: [];
+    foreach (array_slice(array_values(array_filter($initialParts)), 0, 2) as $part) {
+        $initials .= strtoupper(substr($part, 0, 1));
+    }
+}
+if ($initials === '' && $username !== '') {
+    $initials = strtoupper(substr($username, 0, 2));
+}
 ?>
 <!DOCTYPE html>
 <html lang="en" data-bs-theme="<?= h($theme) ?>">
@@ -63,7 +77,9 @@ $username = (string)($currentUser['username'] ?? '');
                     </form>
                     <?php if ($username !== ''): ?>
                         <div class="dropdown">
-                            <button class="btn btn-outline-light btn-sm dropdown-toggle text-nowrap" type="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-person-circle me-1" aria-hidden="true"></i><?= h($username) ?></button>
+                            <button class="btn p-0 border border-2 border-light rounded-circle d-flex align-items-center justify-content-center text-white fw-semibold" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="<?= h($username) ?> account menu" title="<?= h($username) ?>" style="width:36px;height:36px;background:#06182d">
+                                <span aria-hidden="true"><?= h($initials) ?></span>
+                            </button>
                             <ul class="dropdown-menu dropdown-menu-end">
                                 <?php if ($isAdmin): ?>
                                     <li><?= $this->Html->link('Admin center', '/admin/settings', ['class' => 'dropdown-item']) ?></li>
@@ -71,8 +87,10 @@ $username = (string)($currentUser['username'] ?? '');
                                 <?php endif ?>
                                 <li><hr class="dropdown-divider"></li>
                                 <li>
-                                    <?= $this->Form->create(null, ['url' => '/logout', 'class' => 'px-2']) ?>
-                                    <?= $this->Form->button('<i class="bi bi-box-arrow-right me-2"></i>Sign out', ['type' => 'submit', 'class' => 'dropdown-item', 'escape' => false]) ?>
+                                    <?= $this->Form->create(null, ['url' => '/logout', 'method' => 'post', 'class' => 'd-block px-2']) ?>
+                                    <button type="submit" name="logout" class="dropdown-item w-100 text-start">
+                                        <i class="bi bi-box-arrow-right me-2" aria-hidden="true"></i>Sign out
+                                    </button>
                                     <?= $this->Form->end() ?>
                                 </li>
                             </ul>
@@ -123,7 +141,16 @@ $username = (string)($currentUser['username'] ?? '');
                             <li><?= $this->Html->link('<i class="bi bi-arrow-repeat me-2"></i>Updates', '/admin/updates', ['class' => 'dropdown-item', 'escape' => false]) ?></li>
                         </ul>
                     </div>
+                <?php else: ?>
+                    <div class="ms-auto"></div>
                 <?php endif ?>
+                <div class="ms-2">
+                    <?= $this->Form->create(null, ['url' => '/logout', 'method' => 'post']) ?>
+                    <button type="submit" name="logout" class="btn btn-outline-primary btn-sm">
+                        <i class="bi bi-box-arrow-right me-1" aria-hidden="true"></i>Sign out
+                    </button>
+                    <?= $this->Form->end() ?>
+                </div>
             </div>
         </nav>
     <?php endif ?>

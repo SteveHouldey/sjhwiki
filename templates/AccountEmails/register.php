@@ -9,9 +9,19 @@
     <h1>Create an account</h1>
     <p>Verify your email before signing in. Private wiki access requires an assigned role.</p>
     <?= $this->Form->create(null) ?>
-    <div class="form-floating mb-3">
-        <input type="text" class="form-control" id="register-username" name="username" placeholder="Username" required autocomplete="username">
-        <label for="register-username">Username</label>
+    <div class="row g-3 mb-3">
+        <div class="col-md-6">
+            <div class="form-floating">
+                <input type="text" class="form-control" id="register-first-name" name="first_name" placeholder="First name" required maxlength="100" autocomplete="given-name">
+                <label for="register-first-name">First name</label>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="form-floating">
+                <input type="text" class="form-control" id="register-last-name" name="last_name" placeholder="Last name" required maxlength="100" autocomplete="family-name">
+                <label for="register-last-name">Last name</label>
+            </div>
+        </div>
     </div>
     <div class="form-floating mb-3">
         <input type="email" class="form-control" id="register-email" name="email" placeholder="Email" required autocomplete="email">

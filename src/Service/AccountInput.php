@@ -8,6 +8,18 @@ use InvalidArgumentException;
 class AccountInput
 {
     /** @return string */
+    public static function name(mixed $value, string $label = 'Name'): string
+    {
+        if (!is_string($value)) {
+            throw new InvalidArgumentException('Enter a valid ' . strtolower($label) . '.');
+        }
+        $name = trim(preg_replace('/\s+/u', ' ', $value) ?? '');
+        if ($name === '' || mb_strlen($name) > 100) {
+            throw new InvalidArgumentException('Enter a valid ' . strtolower($label) . '.');
+        }
+        return $name;
+    }
+    /** @return string */
     public static function email(mixed $value): string
     {
         if (!is_string($value)) {

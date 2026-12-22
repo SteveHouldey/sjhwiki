@@ -3,6 +3,10 @@
     <div class="card-body">
     <h1 class="card-title">Edit <?= h($user['username']) ?></h1>
     <?= $this->Form->create(null) ?>
+    <div class="row g-3 mb-3">
+        <div class="col-md-6"><?= $this->Form->control('first_name', ['label' => 'First name', 'required' => true, 'maxlength' => 100, 'value' => $user['first_name']]) ?></div>
+        <div class="col-md-6"><?= $this->Form->control('last_name', ['label' => 'Last name', 'required' => true, 'maxlength' => 100, 'value' => $user['last_name']]) ?></div>
+    </div>
     <?= $this->Form->control('email', ['type' => 'email', 'label' => 'Email', 'value' => $user['email'], 'autocomplete' => 'email']) ?>
     <p class="form-text"><?= $user['email'] ? ($user['email_verified'] ? 'Email verified.' : 'Email verification pending.') : 'A verified email is required for password recovery.' ?></p>
     <?= $this->Form->control('active', ['type' => 'checkbox', 'checked' => (bool)$user['active']]) ?>

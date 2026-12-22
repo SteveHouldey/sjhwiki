@@ -3,6 +3,10 @@
     <div class="card-body">
     <h1 class="card-title">Add user</h1>
     <?= $this->Form->create(null) ?>
+    <div class="row g-3 mb-3">
+        <div class="col-md-6"><?= $this->Form->control('first_name', ['label' => 'First name', 'required' => true, 'maxlength' => 100]) ?></div>
+        <div class="col-md-6"><?= $this->Form->control('last_name', ['label' => 'Last name', 'required' => true, 'maxlength' => 100]) ?></div>
+    </div>
     <?= $this->Form->control('username', ['required' => true, 'autocomplete' => 'off']) ?>
     <?= $this->Form->control('email', ['type' => 'email', 'label' => 'Email (optional)', 'autocomplete' => 'email']) ?>
     <?= $this->Form->control('password', ['type' => 'password', 'required' => true, 'autocomplete' => 'new-password']) ?>

@@ -200,10 +200,14 @@ class AccountsController extends AppController
         if (!$this->request->is('post')) {
             return null;
         }
-        $username = $this->request->getData('username');
+        $login = $this->request->getData('email');
+        if (!is_string($login) || $login === '') {
+            $login = $this->request->getData('username');
+        }
+        $username = $login;
         $password = $this->request->getData('password');
         if (!is_string($username) || !is_string($password) || strlen($username) > 100 || strlen($password) > 72) {
-            $this->Flash->error('Invalid username or password.');
+            $this->Flash->error('Invalid email or password.');
 
             return null;
         }
@@ -233,7 +237,11 @@ class AccountsController extends AppController
             }
         }
 
-        $user = $db->execute('SELECT * FROM users WHERE username = ?', [$username])->fetch('assoc');
+        $identity = strtolower(trim($username));
+        $user = $db->execute(
+            'SELECT * FROM users WHERE LOWER(email) = ? OR LOWER(username) = ? LIMIT 1',
+            [$identity, $identity],
+        )->fetch('assoc');
         $hash = $user['password'] ?? '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2uheWG/igi.';
         $valid = (new DefaultPasswordHasher())->check($password, $hash);
         if (!$user || !$user['active'] || ($user['verification_required'] && !$user['email_verified']) || !$valid) {
@@ -241,7 +249,7 @@ class AccountsController extends AppController
             $db->insert('login_attempts', ['client_key' => $accountKey, 'created' => $now]);
             $db->insert('login_attempts', ['client_key' => $pairKey, 'created' => $now]);
             $db->insert('login_attempts', ['client_key' => $ipKey, 'created' => $now]);
-            $this->Flash->error('Invalid username or password.');
+            $this->Flash->error('Invalid email or password.');
 
             return null;
         }

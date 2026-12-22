@@ -32,8 +32,35 @@ class AccountEmailsController extends AppController
             return null;
         }
         try {
-            $username = AccountInput::username($this->request->getData('username'));
             $email = AccountInput::email($this->request->getData('email'));
+            $submittedUsername = $this->request->getData('username');
+            $submittedFirst = $this->request->getData('first_name');
+            $submittedLast = $this->request->getData('last_name');
+            if (!is_string($submittedFirst) || trim($submittedFirst) === '') {
+                $emailParts = explode('@', $email);
+                $firstName = ucfirst(preg_replace('/[^a-z]+/i', '-', strtolower($emailParts[0])) ?: 'Member');
+                $firstName = trim(str_replace('-', ' ', $firstName));
+            } else {
+                $firstName = AccountInput::name($submittedFirst, 'First name');
+            }
+            if (!is_string($submittedLast) || trim($submittedLast) === '') {
+                $lastName = 'Member';
+            } else {
+                $lastName = AccountInput::name($submittedLast, 'Last name');
+            }
+            if (is_string($submittedUsername) && $submittedUsername !== '') {
+                $username = AccountInput::username($submittedUsername);
+            } else {
+                $base = strtolower(preg_replace('/[^a-z0-9]+/i', '-', $firstName . '-' . $lastName) ?: 'member');
+                $base = trim($base, '-');
+                $base = substr($base, 0, 92);
+                $username = $base;
+                $counter = 2;
+                while ($db->execute('SELECT id FROM users WHERE username = ?', [$username])->fetch('assoc')) {
+                    $username = substr($base, 0, 92) . '-' . $counter;
+                    $counter++;
+                }
+            }
             $password = AccountInput::password($this->request->getData('password'));
             if ($password !== $this->request->getData('password_confirm')) {
                 throw new InvalidArgumentException('Passwords do not match.');
@@ -60,6 +87,8 @@ class AccountEmailsController extends AppController
             $result = $db->insert('users', [
                 'username' => $username,
                 'email' => $email,
+                'first_name' => $firstName,
+                'last_name' => $lastName,
                 'password' => (new DefaultPasswordHasher())->hash($password),
                 'verification_required' => (int)$requireVerifiedEmail,
                 'active' => 1,
