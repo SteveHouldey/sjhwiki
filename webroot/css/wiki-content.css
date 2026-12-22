@@ -2,3 +2,16 @@
 :is(.editor-content .tiptap, .markdown-body) td, :is(.editor-content .tiptap, .markdown-body) th { border: 1px solid var(--bs-border-color); padding: .4em; vertical-align: top; }
 :is(.editor-content .tiptap, .markdown-body) th { background: var(--bs-tertiary-bg); }
 :is(.editor-content .tiptap, .markdown-body) img { max-width: 100%; height: auto; }
+.markdown-body .wiki-toc { background: var(--bs-tertiary-bg); border: 1px solid var(--bs-border-color); border-radius: .375rem; margin: 1rem 0; padding: 1rem; }
+.markdown-body .wiki-toc > strong { display: block; margin-bottom: .5rem; }
+.markdown-body .wiki-toc ol { margin-bottom: 0; padding-left: 1.5rem; }
+.markdown-body .wiki-toc-level-2 { margin-left: 1rem; }
+.markdown-body .wiki-toc-level-3 { margin-left: 2rem; }
+.markdown-body .wiki-toc-level-4 { margin-left: 3rem; }
+.markdown-body .wiki-toc-level-5 { margin-left: 4rem; }
+.markdown-body .wiki-toc-level-6 { margin-left: 5rem; }
+.markdown-body .wiki-alert p:last-child { margin-bottom: 0; }
+.wiki-blog-entry { position: relative; }
+.wiki-blog-entry::before { display: block; margin-bottom: 1rem; color: var(--bs-secondary-color); font-size: .75rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; content: "Blog article"; }
+.wiki-drawing { display: flex; justify-content: center; padding: 1rem; border: 1px solid var(--bs-border-color); border-radius: .5rem; background: #fff; }
+.wiki-feedback-board { padding-top: 1rem; border-top: 1px solid var(--bs-border-color); }

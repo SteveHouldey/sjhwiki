@@ -5,6 +5,23 @@ wikis, a rich-text editor, protected image uploads, hierarchical navigation,
 search, per-wiki custom roles, revision history and restore, and a shared Git
 repository.
 
+## Model Context Protocol
+
+SJHWiki provides a Streamable HTTP MCP endpoint at `/mcp`. It exposes
+permission-filtered wiki resources, search and read tools, authenticated page,
+wiki, role, user and media management tools, and an outbound MCP client command.
+See [MCP.md](MCP.md) for migration, token issuance, client configuration and
+security requirements.
+
+## Page editors
+
+The Admin Center **Editors** screen activates or deactivates page editor types.
+SJHWiki includes Visual, Markdown, AsciiDoc, Blog, Feedback Board, Drawing, and
+Redirection editors. Page authors select an active type when creating or editing
+a page. Feedback boards store suggestions and votes; drawings are stored as
+validated PNG data; redirects accept internal paths or HTTP/HTTPS destinations.
+Editor pages remain in normal page revision history and Git synchronization.
+
 ## Setup
 
 ### Browser setup for shared hosting

@@ -12,6 +12,9 @@ return function (RouteBuilder $routes): void {
         $builder->connect('/setup', ['controller' => 'Accounts', 'action' => 'setup']);
         $builder->connect('/login', ['controller' => 'Accounts', 'action' => 'login']);
         $builder->connect('/logout', ['controller' => 'Accounts', 'action' => 'logout']);
+        $builder->connect('/admin', ['controller' => 'Admin', 'action' => 'index']);
+        $builder->connect('/admin/editors', ['controller' => 'Admin', 'action' => 'editors']);
+        $builder->connect('/mcp', ['controller' => 'Mcp', 'action' => 'handle']);
         $builder->connect('/register', ['controller' => 'AccountEmails', 'action' => 'register']);
         $builder->connect('/resend-verification', ['controller' => 'AccountEmails', 'action' => 'resend']);
         $builder->connect('/forgot-password', ['controller' => 'AccountEmails', 'action' => 'forgot']);
@@ -59,6 +62,9 @@ return function (RouteBuilder $routes): void {
                 'controller' => 'WikiPages', 'action' => $action,
             ])->setPatterns(['wikiId' => '\d+', 'pageId' => '\d+'])->setPass(['wikiId', 'pageId']);
         }
+        $builder->connect('/wikis/{wikiId}/pages/{pageId}/feedback', [
+            'controller' => 'WikiPages', 'action' => 'feedback',
+        ])->setPatterns(['wikiId' => '\d+', 'pageId' => '\d+'])->setPass(['wikiId', 'pageId']);
         $builder->connect('/wikis/{wikiId}/pages/{pageId}/history/{revisionId}/restore', [
             'controller' => 'WikiPages', 'action' => 'restore',
         ])->setPatterns(['wikiId' => '\d+', 'pageId' => '\d+', 'revisionId' => '\d+'])

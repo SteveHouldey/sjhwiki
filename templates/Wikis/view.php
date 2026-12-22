@@ -1,6 +1,7 @@
 <?php $this->assign('title', $wiki['name']); ?>
-<div class="row g-0 min-vh-100">
-    <main class="col p-4 p-lg-5" aria-label="Wiki overview">
+<?= $this->Html->css('wiki-reader', ['block' => true]) ?>
+<div class="wiki-overview">
+    <main class="wiki-overview-inner" aria-label="Wiki overview">
         <section class="d-flex align-items-start justify-content-between gap-3 mb-4">
             <div>
                 <p class="text-primary text-uppercase small fw-semibold mb-1"><?= $wiki['is_public'] ? 'PUBLIC WIKI' : 'PRIVATE WIKI' ?></p>

@@ -172,6 +172,7 @@ class WikiWorkflowTest extends TestCase
             ]);
             $this->assertRedirect();
         }
+
         $pages = $db->execute('SELECT id, path FROM wiki_pages WHERE wiki_id = ? ORDER BY path', [$wiki])
             ->fetchAll('assoc');
         $parentId = (int)$pages[0]['id'];
@@ -210,6 +211,84 @@ class WikiWorkflowTest extends TestCase
         $this->assertGreaterThan(0, $xpath->query(
             "//a[@href='/wikis/$wiki/pages/$parentId']/following-sibling::span[contains(@class, 'badge') and text()='Draft']",
         )->length);
+
+        $db->update('wikis', ['is_public' => 1], ['id' => $wiki]);
+        $this->session(['Auth' => null, 'AuthVersion' => null]);
+        $this->get('/wikis/' . $wiki);
+        $this->assertResponseOk();
+        $this->assertResponseNotContains('/wikis/' . $wiki . '/pages/' . $parentId);
+        $this->assertResponseNotContains('/wikis/' . $wiki . '/pages/' . $childId);
+    }
+
+    public function testAllEditorModesValidateAndRenderTheirContent(): void
+    {
+        $db = ConnectionManager::get('test');
+        $wiki = $this->wiki('Editor modes', true);
+        $user = $this->user('editor-mode-admin');
+        $db->update('users', ['is_admin' => 1], ['id' => $user]);
+        $this->session(['Auth' => $user, 'AuthVersion' => 1]);
+
+        $cases = [
+            'markdown' => ['# Markdown heading', 'Markdown heading'],
+            'asciidoc' => ['== AsciiDoc heading', 'AsciiDoc heading'],
+            'blog' => ['<p>Blog post body</p>', 'Blog post body'],
+            'feedback' => ['<p>Board introduction</p>', 'Community feedback'],
+            'drawing' => ['data:image/png;base64,iVBORw0KGgo=', 'wiki-drawing'],
+        ];
+        foreach ($cases as $mode => [$body, $expected]) {
+            $this->post('/wikis/' . $wiki . '/pages/add', [
+                'path' => 'mode-' . $mode,
+                'title' => ucfirst($mode) . ' page',
+                'body' => $body,
+                'editor_type' => $mode,
+            ]);
+            $this->assertRedirect();
+            $page = $db->execute(
+                'SELECT id, editor_type FROM wiki_pages WHERE wiki_id = ? AND path = ?',
+                [$wiki, 'mode-' . $mode],
+            )->fetch('assoc');
+            $this->assertSame($mode, $page['editor_type']);
+            $this->get('/wikis/' . $wiki . '/pages/' . $page['id']);
+            $this->assertResponseOk();
+            $this->assertResponseContains($expected);
+        }
+
+        $this->post('/wikis/' . $wiki . '/pages/add', [
+            'path' => 'redirect-page',
+            'title' => 'Redirect',
+            'body' => '/wikis/' . $wiki,
+            'editor_type' => 'redirect',
+        ]);
+        $redirectPage = $db->execute(
+            'SELECT id FROM wiki_pages WHERE wiki_id = ? AND path = ?',
+            [$wiki, 'redirect-page'],
+        )->fetch('assoc');
+        $this->get('/wikis/' . $wiki . '/pages/' . $redirectPage['id']);
+        $this->assertRedirect('/wikis/' . $wiki);
+    }
+
+    public function testFeedbackEditorAcceptsIdeasAndVotes(): void
+    {
+        $db = ConnectionManager::get('test');
+        $wiki = $this->wiki('Feedback board', true);
+        $page = $this->page($wiki, 'ideas', 'Ideas', '<p>Suggest improvements.</p>');
+        $db->update('wiki_pages', ['editor_type' => 'feedback'], ['id' => $page]);
+        $user = $this->user('feedback-user');
+        $this->role($wiki, $user, ['read']);
+        $this->session(['Auth' => $user, 'AuthVersion' => 1]);
+
+        $this->post('/wikis/' . $wiki . '/pages/' . $page . '/feedback', [
+            'title' => 'Add dark mode',
+            'body' => 'A matching dark theme would help at night.',
+        ]);
+        $this->assertRedirect('/wikis/' . $wiki . '/pages/' . $page);
+        $idea = $db->execute('SELECT id FROM wiki_feedback WHERE wiki_page_id = ?', [$page])->fetch('assoc');
+        $this->post('/wikis/' . $wiki . '/pages/' . $page . '/feedback', ['vote_id' => $idea['id']]);
+        $this->assertRedirect();
+        $this->assertSame(1, (int)$db->execute(
+            'SELECT votes FROM wiki_feedback WHERE id = ?',
+            [$idea['id']],
+        )->fetchColumn(0));
     }
 
     public function testCreatingPagesFromGroupsPreservesTheirPaths(): void

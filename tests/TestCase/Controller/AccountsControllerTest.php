@@ -146,6 +146,89 @@ class AccountsControllerTest extends TestCase
         $this->assertMailSentTo('test@example.test');
     }
 
+    public function testGlobalAdminCanViewDashboardMetrics(): void
+    {
+        $db = ConnectionManager::get('test');
+        $now = gmdate('Y-m-d H:i:s');
+        $adminId = (int)$db->insert('users', [
+            'username' => 'dashboard-admin',
+            'password' => (new DefaultPasswordHasher())->hash('a long password'),
+            'is_admin' => 1,
+            'active' => 1,
+            'created' => $now,
+            'modified' => $now,
+        ])->lastInsertId('users');
+        $wikiId = (int)$db->insert('wikis', [
+            'name' => 'Dashboard wiki',
+            'slug' => 'dashboard-wiki',
+            'is_public' => 1,
+            'created' => $now,
+            'modified' => $now,
+        ])->lastInsertId('wikis');
+        $pageId = (int)$db->insert('wiki_pages', [
+            'wiki_id' => $wikiId,
+            'path' => 'dashboard-page',
+            'title' => 'Dashboard page',
+            'body' => '<p>Dashboard content.</p>',
+            'created' => $now,
+            'modified' => $now,
+        ])->lastInsertId('wiki_pages');
+        $db->insert('wiki_page_revisions', [
+            'wiki_page_id' => $pageId,
+            'user_id' => $adminId,
+            'path' => 'dashboard-page',
+            'title' => 'Dashboard page',
+            'body' => '<p>Dashboard content.</p>',
+            'created' => $now,
+        ]);
+
+        $this->get('/admin');
+        $this->assertResponseCode(403);
+
+        $this->session(['Auth' => $adminId, 'AuthVersion' => 1]);
+        $this->get('/admin');
+        $this->assertResponseOk();
+        $this->assertResponseContains('Dashboard');
+        $this->assertResponseContains('Dashboard wiki');
+        $this->assertResponseContains('Dashboard page');
+        $this->assertResponseContains('ADMINISTRATION AREA');
+    }
+
+    public function testAdminCanEnableAndDisableEditorModes(): void
+    {
+        $db = ConnectionManager::get('test');
+        $now = gmdate('Y-m-d H:i:s');
+        $adminId = (int)$db->insert('users', [
+            'username' => 'editor-settings-admin',
+            'password' => (new DefaultPasswordHasher())->hash('a long password'),
+            'is_admin' => 1,
+            'active' => 1,
+            'created' => $now,
+            'modified' => $now,
+        ])->lastInsertId('users');
+        $this->session(['Auth' => $adminId, 'AuthVersion' => 1]);
+
+        $this->get('/admin/editors');
+        $this->assertResponseOk();
+        $this->assertResponseContains('AsciiDoc Editor');
+        $this->assertResponseContains('Drawing Editor');
+        $this->assertResponseContains('Visual Editor');
+
+        $this->post('/admin/editors', [
+            'editor_visual_enabled' => '1',
+            'editor_markdown_enabled' => '1',
+        ]);
+        $this->assertRedirect('/admin/editors');
+        $this->assertSame('0', $db->execute(
+            'SELECT setting_value FROM application_settings WHERE setting_key = ?',
+            ['editor_asciidoc_enabled'],
+        )->fetchColumn(0));
+        $this->assertSame('1', $db->execute(
+            'SELECT setting_value FROM application_settings WHERE setting_key = ?',
+            ['editor_visual_enabled'],
+        )->fetchColumn(0));
+    }
+
     public function testSetupRequiresTokenAndCannotBeRepeated(): void
     {
         $data = [
@@ -187,10 +270,13 @@ class AccountsControllerTest extends TestCase
         ]);
         $id = (int)$insert->lastInsertId('users');
 
+        $this->get('/login');
+        $this->assertResponseContains('type="text"');
+        $this->assertResponseContains('Email address or username');
         $this->post('/login', ['email' => 'editor@example.com', 'password' => 'incorrect password']);
         $this->assertResponseOk();
         $this->assertResponseContains('Invalid email or password.');
-        $this->post('/login', ['email' => 'editor@example.com', 'password' => 'a long password']);
+        $this->post('/login', ['email' => 'editor', 'password' => 'a long password']);
         $this->assertRedirect('/');
 
         $this->session(['Auth' => $id, 'AuthVersion' => 1]);

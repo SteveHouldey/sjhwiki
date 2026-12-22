@@ -47,6 +47,13 @@ class ApplicationSettings
         'about_image' => '/img/library-hero.png',
         'login_image' => '/img/sign-in-hero.png',
         'register_image' => '/img/register-hero.png',
+        'editor_asciidoc_enabled' => '1',
+        'editor_blog_enabled' => '1',
+        'editor_feedback_enabled' => '1',
+        'editor_drawing_enabled' => '1',
+        'editor_markdown_enabled' => '1',
+        'editor_redirect_enabled' => '1',
+        'editor_visual_enabled' => '1',
     ];
 
     /** @param \Cake\Database\Connection $db */

@@ -1,4 +1,5 @@
 <ul class="list-unstyled mb-0 wiki-tree ps-0">
+    <?php $activePageId = (int)$this->request->getParam('pageId'); ?>
     <?php foreach ($nodes as $node): ?>
         <?php if (!is_array($node)) continue; ?>
         <?php
@@ -19,7 +20,8 @@
                                 <?= $this->Html->link(
                                     $nodePage['title'],
                                     '/wikis/' . $wikiId . '/pages/' . $nodePage['id'],
-                                    ['class' => 'text-decoration-none text-truncate'],
+                                    ['class' => 'text-decoration-none text-truncate' .
+                                        ((int)$nodePage['id'] === $activePageId ? ' wiki-current-page' : '')],
                                 ) ?>
                                 <?php if (!empty($nodePage['is_draft'])): ?>
                                     <span class="badge text-bg-warning flex-shrink-0">Draft</span>
@@ -57,7 +59,8 @@
                             <?= $this->Html->link(
                                 $nodePage['title'],
                                 '/wikis/' . $wikiId . '/pages/' . $nodePage['id'],
-                                ['class' => 'text-decoration-none text-truncate'],
+                                ['class' => 'text-decoration-none text-truncate' .
+                                    ((int)$nodePage['id'] === $activePageId ? ' wiki-current-page' : '')],
                             ) ?>
                             <?php if (!empty($nodePage['is_draft'])): ?>
                                 <span class="badge text-bg-warning flex-shrink-0">Draft</span>

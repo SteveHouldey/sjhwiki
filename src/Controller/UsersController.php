@@ -183,6 +183,7 @@ class UsersController extends AppController
                 if ($revoke) {
                     $this->db()->execute('UPDATE users SET auth_version = auth_version + 1 WHERE id = ?', [(int)$id]);
                     $this->db()->delete('account_email_tokens', ['user_id' => (int)$id]);
+                    $this->db()->delete('mcp_tokens', ['user_id' => (int)$id]);
                 }
                 $this->db()->update('users', $changes, ['id' => (int)$id]);
             });

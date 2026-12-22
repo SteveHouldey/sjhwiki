@@ -89,7 +89,7 @@ class AppController extends Controller
         if (is_string($requestedWikiId) || is_int($requestedWikiId)) {
             $activeWikiId = (int)$requestedWikiId;
         }
-        if ($currentUser !== null) {
+        if ($currentUser !== null || $activeWikiId > 0) {
             $access = $this->wikiAccess();
             $allWikis = $this->db()->execute('SELECT * FROM wikis ORDER BY name')->fetchAll('assoc');
             foreach ($allWikis as $wiki) {
@@ -98,10 +98,22 @@ class AppController extends Controller
                 }
             }
             if ($activeWikiId > 0) {
+                $wiki = $this->db()->execute(
+                    'SELECT * FROM wikis WHERE id = ?',
+                    [$activeWikiId],
+                )->fetch('assoc');
+                $canEditActiveWiki = $wiki !== false && $wiki !== null && $access->can($wiki, 'edit');
                 $pages = $this->db()->execute(
-                    'SELECT id, path, title, is_draft FROM wiki_pages WHERE wiki_id = ? AND deleted = 0 ORDER BY path',
+                    'SELECT id, path, title, is_draft FROM wiki_pages
+                    WHERE wiki_id = ? AND deleted = 0 ORDER BY path',
                     [$activeWikiId],
                 )->fetchAll('assoc');
+                if (!$canEditActiveWiki) {
+                    $pages = array_values(array_filter(
+                        $pages,
+                        static fn(array $page): bool => !(bool)$page['is_draft'],
+                    ));
+                }
                 foreach ($pages as $page) {
                     $segments = explode('/', (string)$page['path']);
                     array_pop($segments);
@@ -133,7 +145,6 @@ class AppController extends Controller
                 foreach ($folders as $folder) {
                     $this->mergeWorkspaceFolder($workspaceTree, $folder);
                 }
-                $wiki = $this->db()->execute('SELECT * FROM wikis WHERE id = ?', [$activeWikiId])->fetch('assoc');
                 if ($wiki) {
                     $workspacePermissions = [
                         'create' => $access->can($wiki, 'create'),
@@ -148,6 +159,10 @@ class AppController extends Controller
         $this->set('workspacePermissions', $workspacePermissions ?? ['create' => false, 'delete' => false, 'edit' => false]);
         $controller = $this->request->getParam('controller');
         $action = $this->request->getParam('action');
+        $adminScreen = $controller === 'Admin' ||
+            in_array($controller, ['AdminSettings', 'AdminUpdates', 'GitSync', 'Users'], true);
+        $this->set('adminScreen', $adminScreen);
+        $this->set('adminUserCount', $this->db()->execute('SELECT COUNT(*) FROM users')->fetchColumn(0));
         $this->set(
             'accountScreen',
             $controller === 'AccountEmails' || ($controller === 'Accounts' && $action === 'login'),

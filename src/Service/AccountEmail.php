@@ -153,6 +153,7 @@ class AccountEmail
                     'UPDATE users SET password = ?, auth_version = auth_version + 1, modified = ? WHERE id = ?',
                     [$passwordHash, gmdate('Y-m-d H:i:s'), $userId],
                 );
+                $this->db->delete('mcp_tokens', ['user_id' => $userId]);
             }
 
             return true;

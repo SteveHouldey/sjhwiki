@@ -21,6 +21,7 @@ await build({
     'wiki-download': 'assets/js/download.js',
     'wiki-editor': 'assets/js/editor.js',
     'wiki-highlight': 'assets/js/highlight.js',
+    'wiki-reader': 'assets/js/reader.js',
   },
   outdir: 'webroot/js',
   bundle: true,

@@ -127,6 +127,22 @@ class MediaStorage
         return $bytes;
     }
 
+    /** @return void */
+    public function delete(array $media): void
+    {
+        $path = $this->path($media);
+        $this->db->transactional(function () use ($media, $path): void {
+            $this->db->delete('wiki_git_queue', [
+                'kind' => 'media',
+                'entity_id' => (int)$media['id'],
+            ]);
+            $this->db->delete('wiki_media', ['id' => (int)$media['id']]);
+            if (!unlink($path)) {
+                throw new RuntimeException('Cannot delete the protected image file.');
+            }
+        });
+    }
+
     /** @return string */
     private function path(array $media, bool $create = false): string
     {

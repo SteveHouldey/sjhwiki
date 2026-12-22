@@ -73,6 +73,18 @@ class Application extends BaseApplication implements AuthenticationServiceProvid
      */
     public function middleware(MiddlewareQueue $middlewareQueue): MiddlewareQueue
     {
+        $csrf = new CsrfProtectionMiddleware([
+            'cookieName' => (new WebInstaller(CONFIG, WWW_ROOT))->enabled()
+                ? 'wikiSetupCsrf'
+                : Configure::read('App.csrfCookieName', 'csrfToken'),
+            'httponly' => true,
+            'secure' => (bool)(Configure::read('Session.ini')['session.cookie_secure'] ?? false),
+        ]);
+        $csrf->skipCheckCallback(static fn($request): bool => $request->getUri()->getPath() === '/mcp' && (
+                str_starts_with((string)$request->getHeaderLine('Authorization'), 'Bearer ') ||
+                $request->getHeaderLine('Cookie') === ''
+            ));
+
         $middlewareQueue
             ->add(new SecurityHeadersMiddleware())
             // Catch any exceptions in the lower layers,
@@ -102,13 +114,7 @@ class Application extends BaseApplication implements AuthenticationServiceProvid
 
             // Cross Site Request Forgery (CSRF) Protection Middleware
             // https://book.cakephp.org/5/en/security/csrf.html#cross-site-request-forgery-csrf-middleware
-            ->add(new CsrfProtectionMiddleware([
-                'cookieName' => (new WebInstaller(CONFIG, WWW_ROOT))->enabled()
-                    ? 'wikiSetupCsrf'
-                    : Configure::read('App.csrfCookieName', 'csrfToken'),
-                'httponly' => true,
-                'secure' => (bool)(Configure::read('Session.ini')['session.cookie_secure'] ?? false),
-            ]))
+            ->add($csrf)
             ->add(new AuthenticationMiddleware($this));
 
         return $middlewareQueue;

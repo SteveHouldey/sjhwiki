@@ -28,6 +28,8 @@ export function installBlockControls(editor, host, onEdit, onInsert) {
       <button type="button" data-insert-block="orderedList">Numbered list</button>
       <button type="button" data-insert-block="blockquote">Block quote</button>
       <button type="button" data-insert-block="codeBlock">Code block</button>
+      <button type="button" data-insert-block="tableOfContents">Table of contents</button>
+      <button type="button" data-insert-block="notification">Notification</button>
       <button type="button" data-insert-block="table">Table</button>
       <button type="button" data-insert-block="image">Image</button>
       <button type="button" data-insert-block="horizontalRule">Horizontal line</button>
@@ -122,10 +124,16 @@ export function installBlockControls(editor, host, onEdit, onInsert) {
       if (node.type.name !== 'paragraph' || node.content.size !== 0) return;
       let pos = 0;
       for (let index = 0; index < blockIndex; index++) pos += editor.state.doc.child(index).nodeSize;
-      if (type === 'table' || type === 'image') {
+      if (['table', 'image', 'notification'].includes(type)) {
         editor.commands.setTextSelection(pos + 1);
         closeMenu();
         onInsert(type);
+        return;
+      }
+      if (type === 'tableOfContents') {
+        editor.chain().focus().deleteRange({ from: pos, to: pos + node.nodeSize })
+          .insertContentAt(pos, { type: 'wikiTableOfContents' }).run();
+        closeMenu();
         return;
       }
       const chain = editor.chain().focus().setTextSelection(pos + 1);

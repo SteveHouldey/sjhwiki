@@ -23,6 +23,7 @@ class PageWriter
             $slug = substr($slug, 0, 170);
             $slug = rtrim($slug, '-');
         }
+
         return $slug;
     }
 
@@ -75,9 +76,26 @@ class PageWriter
     }
 
     /** @return int */
-    public function create(int $wikiId, int $userId, string $path, string $title, string $body, bool $isDraft = false): int
-    {
-        return $this->db->transactional(function () use ($wikiId, $userId, $path, $title, $body, $isDraft): int {
+    public function create(
+        int $wikiId,
+        int $userId,
+        string $path,
+        string $title,
+        string $body,
+        bool $isDraft = false,
+        string $editorType = 'visual',
+        string $contentFormat = 'html',
+    ): int {
+        return $this->db->transactional(function () use (
+            $wikiId,
+            $userId,
+            $path,
+            $title,
+            $body,
+            $isDraft,
+            $editorType,
+            $contentFormat,
+        ): int {
             $now = gmdate('Y-m-d H:i:s');
             $statement = $this->db->insert('wiki_pages', [
                 'wiki_id' => $wikiId,
@@ -85,12 +103,13 @@ class PageWriter
                 'title' => $title,
                 'body' => $body,
                 'is_draft' => (int)$isDraft,
-                'content_format' => 'html',
+                'content_format' => $contentFormat,
+                'editor_type' => $editorType,
                 'created' => $now,
                 'modified' => $now,
             ]);
             $pageId = (int)$statement->lastInsertId('wiki_pages');
-            $this->revision($pageId, $userId, $path, $title, $body, 'create', $now);
+            $this->revision($pageId, $userId, $path, $title, $body, 'create', $now, $contentFormat, $editorType);
 
             return $pageId;
         });
@@ -106,11 +125,12 @@ class PageWriter
         int $version,
         string $contentFormat = 'html',
         bool $isDraft = false,
+        string $editorType = 'visual',
     ): void {
         if (!in_array($operation, ['edit', 'delete', 'restore', 'rename'], true)) {
             throw new InvalidArgumentException('Invalid page operation.');
         }
-        if (!in_array($contentFormat, ['markdown', 'html'], true)) {
+        if (!in_array($contentFormat, ['markdown', 'html', 'asciidoc', 'redirect', 'drawing'], true)) {
             throw new InvalidArgumentException('Invalid content format.');
         }
 
@@ -123,21 +143,32 @@ class PageWriter
             $version,
             $contentFormat,
             $isDraft,
+            $editorType,
         ): void {
             $now = gmdate('Y-m-d H:i:s');
             $updated = $this->db->execute(
                 'UPDATE wiki_pages SET title = ?, body = ?, content_format = ?, is_draft = ?, deleted = ?,
-                version = version + 1, modified = ?
+                version = version + 1, editor_type = ?, modified = ?
                 WHERE id = ? AND wiki_id = ? AND version = ?',
                 [
-                    $title, $body, $contentFormat, (int)$isDraft, $operation === 'delete' ? 1 : 0,
+                    $title, $body, $contentFormat, (int)$isDraft, $operation === 'delete' ? 1 : 0, $editorType,
                     $now, $page['id'], $page['wiki_id'], $version,
                 ],
             );
             if ($updated->rowCount() !== 1) {
                 throw new ConflictException('This page changed while you were editing. Reload before saving.');
             }
-            $this->revision((int)$page['id'], $userId, $page['path'], $title, $body, $operation, $now, $contentFormat);
+            $this->revision(
+                (int)$page['id'],
+                $userId,
+                $page['path'],
+                $title,
+                $body,
+                $operation,
+                $now,
+                $contentFormat,
+                $editorType,
+            );
         });
     }
 
@@ -151,6 +182,7 @@ class PageWriter
         string $operation,
         string $now,
         string $contentFormat = 'html',
+        string $editorType = 'visual',
     ): void {
         $revision = $this->db->insert('wiki_page_revisions', [
             'wiki_page_id' => $pageId,
@@ -159,6 +191,7 @@ class PageWriter
             'title' => $title,
             'body' => $body,
             'content_format' => $contentFormat,
+            'editor_type' => $editorType,
             'operation' => $operation,
             'git_synced' => 0,
             'created' => $now,

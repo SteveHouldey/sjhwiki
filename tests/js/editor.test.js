@@ -44,6 +44,17 @@ function setup(content = '') {
       <input id="editor-image" type="file">
       <div id="editor-link-panel" class="d-none"><input id="editor-link-url"></div>
       <div id="editor-image-panel" class="d-none"><input id="editor-image-url"></div>
+      <div id="editor-notification-panel" class="d-none">
+        <select id="editor-notification-type">
+          <option value="info">Information</option><option value="warning">Warning</option>
+          <option value="success">Success</option><option value="danger">Danger</option>
+          <option value="primary">Primary</option><option value="secondary">Secondary</option>
+          <option value="light">Light</option><option value="dark">Dark</option>
+        </select>
+        <textarea id="editor-notification-text"></textarea>
+        <button type="button" data-panel-action="apply-notification">Apply</button>
+        <button type="button" data-panel-action="cancel-notification">Cancel</button>
+      </div>
       <div id="editor-content"></div><p id="editor-status"></p>
     </div>`;
   const textarea = document.querySelector('textarea');
@@ -255,6 +266,60 @@ test('block inserter opens the existing table and image controls at the chosen l
   apply.click();
   doc = new DOMParser().parseFromString(textarea.value, 'text/html');
   assert.deepEqual([...doc.body.children].map((node) => node.tagName), ['P', 'IMG', 'P']);
+  editor.destroy();
+});
+
+test('block inserter creates a table of contents placeholder with a live heading preview', () => {
+  const { container, textarea, editor } = setup('<h2>Before</h2><p></p><p>After</p>');
+  container.querySelectorAll('.tiptap > *')[1]
+    .dispatchEvent(new dom.window.Event('pointermove', { bubbles: true }));
+  container.querySelector('.editor-block-insert').click();
+  container.querySelector('[data-insert-block="tableOfContents"]').click();
+  const preview = container.querySelector('.tiptap > .wiki-toc');
+  assert.ok(preview);
+  assert.equal(preview.querySelector('li').textContent, 'Before');
+  const saved = new DOMParser().parseFromString(textarea.value, 'text/html');
+  assert.equal(saved.querySelectorAll('div.wiki-toc').length, 1);
+  editor.destroy();
+});
+
+test('notification control associates text with Bootstrap style and icon', () => {
+  const { container, textarea, editor } = setup('<p></p>');
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.dataset.command = 'notification';
+  container.querySelector('.editor-toolbar').append(button);
+  button.click();
+  container.querySelector('#editor-notification-type').value = 'warning';
+  container.querySelector('#editor-notification-text').value = 'Check this first.';
+  container.querySelector('[data-panel-action="apply-notification"]').click();
+  const saved = new DOMParser().parseFromString(textarea.value, 'text/html');
+  const alert = saved.querySelector('.wiki-alert');
+  assert.ok(alert.classList.contains('alert-warning'));
+  assert.ok(alert.querySelector('.bi-exclamation-triangle-fill'));
+  assert.equal(alert.textContent, 'Check this first.');
+  assert.equal(container.querySelector('#editor-notification-panel').classList.contains('d-none'), true);
+  editor.destroy();
+});
+
+test('existing notifications can be edited without creating another alert', () => {
+  const { container, textarea, editor } = setup(
+    '<div class="alert alert-info wiki-alert d-flex align-items-start" role="alert">' +
+    '<i class="bi bi-info-circle-fill"></i><div class="wiki-alert-content"><p>Old text</p></div></div>',
+  );
+  editor.commands.setTextSelection(3);
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.dataset.command = 'notification';
+  container.querySelector('.editor-toolbar').append(button);
+  button.click();
+  container.querySelector('#editor-notification-type').value = 'success';
+  container.querySelector('#editor-notification-text').value = 'Saved successfully.';
+  container.querySelector('[data-panel-action="apply-notification"]').click();
+  const saved = new DOMParser().parseFromString(textarea.value, 'text/html');
+  assert.equal(saved.querySelectorAll('.wiki-alert').length, 1);
+  assert.ok(saved.querySelector('.alert-success .bi-check-circle-fill'));
+  assert.equal(saved.querySelector('.wiki-alert-content').textContent, 'Saved successfully.');
   editor.destroy();
 });
 

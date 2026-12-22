@@ -9,6 +9,7 @@
  * @var bool|null $aboutPage
  * @var bool|null $pageEditor
  * @var bool|null $wikiScreen
+ * @var bool|null $adminScreen
  */
 use Cake\Core\Configure;
 
@@ -16,7 +17,7 @@ $theme = strtolower((string)Configure::read('App.bootstrapTheme', 'light'));
 $theme = in_array($theme, ['light', 'dark'], true) ? $theme : 'light';
 $siteName = (string)Configure::read('App.siteName', 'SJHWiki');
 $pageTitle = trim((string)$this->fetch('title'));
-$hasSidebar = !empty($currentUser) && empty($hideSidebar);
+$hasSidebar = (!empty($currentUser) || (!empty($wikiScreen) && !empty($workspaceWikis))) && empty($hideSidebar);
 $isAdmin = !empty($currentUser['is_admin']);
 $username = (string)($currentUser['username'] ?? '');
 $firstName = (string)($currentUser['first_name'] ?? '');
@@ -44,11 +45,15 @@ if ($initials === '' && $username !== '') {
     <?= $this->Html->css(['bootstrap.min', 'bootstrap-icons.min']) ?>
     <?= $this->Html->script('bootstrap.bundle.min', ['block' => true, 'defer' => true]) ?>
     <?= $this->Html->script('wiki', ['block' => true, 'defer' => true]) ?>
+    <?php if (!empty($adminScreen)): ?>
+        <?= $this->Html->css('admin') ?>
+    <?php endif ?>
     <?= $this->fetch('meta') ?>
     <?= $this->fetch('css') ?>
     <?= $this->fetch('script') ?>
 </head>
-<body class="bg-body-tertiary d-flex flex-column min-vh-100">
+<body class="bg-body-tertiary d-flex flex-column min-vh-100<?= !empty($adminScreen) ? ' admin-screen' : '' ?><?= !empty($wikiScreen) && empty($pageEditor) ? ' wiki-reader-screen' : '' ?><?= $hasSidebar ? ' has-workspace-sidebar' : '' ?>">
+    <?php if (empty($adminScreen)): ?>
     <nav id="main-navbar" class="navbar navbar-expand-md navbar-dark <?= $username !== '' || !empty($wikiScreen) || !empty($accountScreen) ? 'bg-primary sticky-top' : (!empty($publicHeader) ? 'fixed-top' : 'bg-primary sticky-top') ?>" <?= $username === '' && empty($wikiScreen) && empty($accountScreen) && !empty($publicHeader) ? 'style="background-color: transparent"' : '' ?> aria-label="Main navigation" data-wiki-navbar<?= $username !== '' || !empty($wikiScreen) || !empty($accountScreen) ? ' data-navbar-static="true"' : '' ?>>
         <div class="<?= $username !== '' || !empty($wikiScreen) ? 'container-fluid px-4' : 'container-xl' ?>">
             <?php if ($hasSidebar): ?>
@@ -75,14 +80,14 @@ if ($initials === '' && $username !== '') {
                         <label class="visually-hidden" for="header-query">Search wikis</label>
                         <input class="form-control form-control-sm" id="header-query" name="q" type="search" placeholder="Search knowledge..." maxlength="100">
                     </form>
-                    <?php if ($username !== ''): ?>
+                    <?php if ($username !== '' && (empty($wikiScreen) || !empty($pageEditor))): ?>
                         <div class="dropdown">
                             <button class="btn p-0 border border-2 border-light rounded-circle d-flex align-items-center justify-content-center text-white fw-semibold" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="<?= h($username) ?> account menu" title="<?= h($username) ?>" style="width:36px;height:36px;background:#06182d">
                                 <span aria-hidden="true"><?= h($initials) ?></span>
                             </button>
                             <ul class="dropdown-menu dropdown-menu-end">
                                 <?php if ($isAdmin): ?>
-                                    <li><?= $this->Html->link('Admin center', '/admin/settings', ['class' => 'dropdown-item']) ?></li>
+                                    <li><?= $this->Html->link('Admin center', '/admin', ['class' => 'dropdown-item']) ?></li>
                                     <li><?= $this->Html->link('Account settings', '/admin/users/' . $currentUser['id'], ['class' => 'dropdown-item']) ?></li>
                                 <?php endif ?>
                                 <li><hr class="dropdown-divider"></li>
@@ -137,7 +142,7 @@ if ($initials === '' && $username !== '') {
                             <li><?= $this->Html->link('<i class="bi bi-person me-2"></i>Users', '/admin/users', ['class' => 'dropdown-item', 'escape' => false]) ?></li>
                             <li><?= $this->Html->link('<i class="bi bi-diagram-3 me-2"></i>Git sync', '/admin/sync', ['class' => 'dropdown-item', 'escape' => false]) ?></li>
                             <li><hr class="dropdown-divider"></li>
-                            <li><?= $this->Html->link('<i class="bi bi-gear me-2"></i>Admin center', '/admin/settings', ['class' => 'dropdown-item', 'escape' => false]) ?></li>
+                            <li><?= $this->Html->link('<i class="bi bi-gear me-2"></i>Admin center', '/admin', ['class' => 'dropdown-item', 'escape' => false]) ?></li>
                             <li><?= $this->Html->link('<i class="bi bi-arrow-repeat me-2"></i>Updates', '/admin/updates', ['class' => 'dropdown-item', 'escape' => false]) ?></li>
                         </ul>
                     </div>
@@ -154,11 +159,34 @@ if ($initials === '' && $username !== '') {
             </div>
         </nav>
     <?php endif ?>
+    <?php endif ?>
 
+    <?php if (!empty($adminScreen)): ?>
+        <header class="admin-topbar navbar navbar-dark sticky-top">
+            <div class="container-fluid">
+                <a class="navbar-brand d-flex align-items-center gap-2" href="/admin">
+                    <i class="bi bi-feather"></i><span><?= h($siteName) ?></span>
+                </a>
+                <span class="admin-topbar-label ms-3">ADMINISTRATION AREA</span>
+                <a class="btn btn-sm btn-outline-light ms-auto" href="/"><i class="bi bi-box-arrow-up-right me-1"></i>Open site</a>
+            </div>
+        </header>
+        <div class="admin-layout">
+            <aside class="admin-sidebar" aria-label="Administration navigation">
+                <?= $this->element('admin_sidebar') ?>
+            </aside>
+            <main class="admin-content">
+                <div class="admin-content-inner">
+                    <?= $this->Flash->render() ?>
+                    <?= $this->fetch('content') ?>
+                </div>
+            </main>
+        </div>
+    <?php else: ?>
     <div class="container-fluid d-flex flex-column flex-grow-1 p-0">
         <div class="row g-0 flex-grow-1">
             <?php if ($hasSidebar): ?>
-                <aside class="col-lg-2 d-none d-lg-block border-end bg-body p-3" aria-label="Workspace navigation">
+                <aside class="wiki-sidebar col-lg-2 d-none d-lg-block border-end bg-body p-3" aria-label="Workspace navigation">
                     <?= $this->element('site_sidebar') ?>
                 </aside>
                 <div class="offcanvas offcanvas-start d-lg-none" tabindex="-1" id="workspaceSidebar" aria-labelledby="workspaceSidebarLabel">
@@ -171,7 +199,7 @@ if ($initials === '' && $username !== '') {
                     </div>
                 </div>
             <?php endif ?>
-            <main class="<?= $hasSidebar ? 'col-lg-10' : 'col' ?><?= !empty($fullWidthLanding) ? ' p-0' : (!empty($wikiScreen) ? ' py-0' : ' py-4') ?><?= !empty($accountScreen) ? ' d-flex align-items-center justify-content-center py-5' : '' ?>">
+            <main class="<?= $hasSidebar ? 'col-lg-10' : 'col' ?><?= !empty($fullWidthLanding) ? ' p-0' : (!empty($wikiScreen) ? ' wiki-reader-main py-0' : ' py-4') ?><?= !empty($accountScreen) ? ' d-flex align-items-center justify-content-center py-5' : '' ?>">
                 <div class="<?= !empty($fullWidthLanding) ? 'container-fluid p-0' : (!empty($wikiScreen) ? 'container-fluid px-0' : 'container-xl') ?>">
                     <?php if (empty($accountScreen) || ($controller ?? null) !== 'Accounts'): ?>
                         <?= $this->Flash->render() ?>
@@ -191,5 +219,6 @@ if ($initials === '' && $username !== '') {
         <?= $this->element('site_footer') ?>
     </footer>
     <div class="toast-container position-fixed bottom-0 end-0 p-3" aria-live="polite" aria-atomic="true"></div>
+    <?php endif ?>
 </body>
 </html>

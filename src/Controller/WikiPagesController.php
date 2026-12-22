@@ -3,10 +3,12 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Service\ApplicationSettings;
 use App\Service\GitSync;
 use App\Service\GitSyncException;
 use App\Service\PageWriter;
-use App\Service\RichText;
+use App\Service\WikiEditorContent;
+use App\Service\WikiEditorModes;
 use App\Service\WikiTree;
 use Cake\Http\Exception\BadRequestException;
 use Cake\Http\Exception\ConflictException;
@@ -34,12 +36,16 @@ class WikiPagesController extends AppController
             'rename',
             (int)$page['version'],
             $page['content_format'],
+            false,
+            $page['editor_type'] ?? 'visual',
         );
         $this->Flash->success('Page renamed.');
+
         return $this->redirect('/wikis/' . $wikiId . '/pages/' . $pageId);
     }
+
     /** @return void */
-    public function view(string $wikiId, string $pageId): void
+    public function view(string $wikiId, string $pageId): ?Response
     {
         $access = $this->wikiAccess();
         $wiki = $access->wiki((int)$wikiId);
@@ -50,7 +56,11 @@ class WikiPagesController extends AppController
         if (!empty($page['is_draft']) && !$access->can($wiki, 'edit')) {
             throw new NotFoundException();
         }
-        $rendered = RichText::render($page['body'], $page['content_format']);
+        $editorType = $page['editor_type'] ?? 'visual';
+        if ($editorType === 'redirect') {
+            return $this->redirect($page['body']);
+        }
+        $rendered = WikiEditorContent::render($page['body'], $page['content_format'], $editorType);
         $canEdit = $access->can($wiki, 'edit');
         $canDelete = $access->can($wiki, 'delete');
         $canHistory = $access->can($wiki, 'history');
@@ -60,7 +70,17 @@ class WikiPagesController extends AppController
             [(int)$wikiId, $access->can($wiki, 'edit') ? 1 : 0],
         )->fetchAll('assoc');
         $tree = WikiTree::build($pages);
-        $this->set(compact('wiki', 'page', 'rendered', 'canEdit', 'canDelete', 'canHistory', 'tree'));
+        $feedback = [];
+        if ($editorType === 'feedback') {
+            $feedback = $this->db()->execute(
+                'SELECT f.*, u.username FROM wiki_feedback f LEFT JOIN users u ON u.id = f.user_id
+                 WHERE f.wiki_page_id = ? ORDER BY f.votes DESC, f.id DESC',
+                [(int)$pageId],
+            )->fetchAll('assoc');
+        }
+        $this->set(compact('wiki', 'page', 'rendered', 'canEdit', 'canDelete', 'canHistory', 'tree', 'feedback'));
+
+        return null;
     }
 
     /** @return \Cake\Http\Response|null */
@@ -73,7 +93,8 @@ class WikiPagesController extends AppController
         $wiki = $this->wikiForEditor((int)$wikiId);
         $access->require($wiki, 'create');
         $page = null;
-        $this->set(compact('wiki', 'page'));
+        $editorModes = WikiEditorModes::enabled(new ApplicationSettings($this->db()));
+        $this->set(compact('wiki', 'page', 'editorModes'));
         $this->set('pageEditor', true);
         $defaultFolder = trim((string)($this->request->is('post')
             ? $this->request->getData('folder', $this->request->getQuery('folder', ''))
@@ -96,7 +117,9 @@ class WikiPagesController extends AppController
             $title = PageWriter::title($this->request->getData('title'));
             $slug = $explicitPath !== null ? $defaultPath : PageWriter::slug($title);
             $path = PageWriter::path($defaultFolder !== '' ? $defaultFolder . '/' . $slug : $slug);
-            $body = PageWriter::body($this->request->getData('body'));
+            $editorType = (string)$this->request->getData('editor_type', 'visual');
+            $format = WikiEditorModes::validate($editorType, new ApplicationSettings($this->db()));
+            $body = WikiEditorContent::normalize($this->request->getData('body'), $format);
             $isDraft = (string)$this->request->getData('submit_action') === 'draft';
             if (
                 $this->db()->execute(
@@ -113,7 +136,16 @@ class WikiPagesController extends AppController
             return null;
         }
         $user = $this->currentUser();
-        $id = (new PageWriter($this->db()))->create((int)$wikiId, $user['id'], $path, $title, $body, $isDraft);
+        $id = (new PageWriter($this->db()))->create(
+            (int)$wikiId,
+            $user['id'],
+            $path,
+            $title,
+            $body,
+            $isDraft,
+            $editorType,
+            $format,
+        );
         $this->reportSync($id, 'Page created.');
 
         return $this->redirect('/wikis/' . $wikiId . '/pages/' . $id);
@@ -133,10 +165,10 @@ class WikiPagesController extends AppController
             throw new NotFoundException();
         }
         $this->set('pageEditor', true);
-        if ($page['content_format'] === 'markdown') {
-            $page['body'] = RichText::markdown($page['body']);
-        }
-        $this->set(compact('wiki', 'page'));
+        $editorModes = WikiEditorModes::enabled(new ApplicationSettings($this->db()));
+        $pageEditorType = $page['editor_type'] ?? 'visual';
+        WikiEditorModes::validate($pageEditorType, new ApplicationSettings($this->db()));
+        $this->set(compact('wiki', 'page', 'editorModes'));
         if (!$this->request->is(['post', 'put'])) {
             $this->render('form');
 
@@ -144,11 +176,26 @@ class WikiPagesController extends AppController
         }
         try {
             $title = PageWriter::title($this->request->getData('title'));
-            $body = PageWriter::body($this->request->getData('body'));
+            $editorType = (string)$this->request->getData(
+                'editor_type',
+                $page['editor_type'] ?? 'visual',
+            );
+            $format = WikiEditorModes::validate($editorType, new ApplicationSettings($this->db()));
+            $body = WikiEditorContent::normalize($this->request->getData('body'), $format);
             $version = $this->version();
             $isDraft = (string)$this->request->getData('submit_action') === 'draft';
             $user = $this->currentUser();
-            (new PageWriter($this->db()))->change($page, $user['id'], $title, $body, 'edit', $version, 'html', $isDraft);
+            (new PageWriter($this->db()))->change(
+                $page,
+                $user['id'],
+                $title,
+                $body,
+                'edit',
+                $version,
+                $format,
+                $isDraft,
+                $editorType,
+            );
         } catch (InvalidArgumentException | ConflictException $exception) {
             $this->Flash->error($exception->getMessage());
             if ($exception instanceof ConflictException) {
@@ -183,6 +230,8 @@ class WikiPagesController extends AppController
             'delete',
             $this->version(),
             $page['content_format'],
+            false,
+            $page['editor_type'] ?? 'visual',
         );
         $this->reportSync((int)$pageId, 'Page deleted. Its history is retained.');
 
@@ -202,11 +251,62 @@ class WikiPagesController extends AppController
             [(int)$pageId],
         )->fetchAll('assoc');
         foreach ($revisions as &$revision) {
-            $revision['rendered'] = RichText::render($revision['body'], $revision['content_format']);
+            $revision['rendered'] = WikiEditorContent::render(
+                $revision['body'],
+                $revision['content_format'],
+                $revision['editor_type'] ?? 'visual',
+            );
         }
         unset($revision);
         $canRestore = $access->can($wiki, 'restore');
         $this->set(compact('wiki', 'page', 'revisions', 'canRestore'));
+    }
+
+    /** @return \Cake\Http\Response */
+    public function feedback(string $wikiId, string $pageId): Response
+    {
+        $this->request->allowMethod(['post']);
+        $access = $this->wikiAccess();
+        $access->wiki((int)$wikiId);
+        $page = $this->page((int)$wikiId, (int)$pageId);
+        if (($page['editor_type'] ?? '') !== 'feedback' || $page['deleted']) {
+            throw new NotFoundException();
+        }
+        $voteId = $this->request->getData('vote_id');
+        if ($voteId !== null && $voteId !== '') {
+            $voted = $this->db()->execute(
+                'UPDATE wiki_feedback SET votes = votes + 1 WHERE id = ? AND wiki_page_id = ?',
+                [(int)$voteId, (int)$pageId],
+            );
+            if ($voted->rowCount() !== 1) {
+                throw new NotFoundException();
+            }
+            $this->Flash->success('Vote recorded.');
+
+            return $this->redirect('/wikis/' . $wikiId . '/pages/' . $pageId);
+        }
+        $title = PageWriter::title($this->request->getData('title'));
+        $body = $this->request->getData('body');
+        if (
+            !is_string($body) || !mb_check_encoding($body, 'UTF-8') ||
+            trim($body) === '' || mb_strlen($body) > 2000
+        ) {
+            throw new BadRequestException('Feedback must be between 1 and 2,000 characters.');
+        }
+        $now = gmdate('Y-m-d H:i:s');
+        $this->db()->insert('wiki_feedback', [
+            'wiki_id' => (int)$wikiId,
+            'wiki_page_id' => (int)$pageId,
+            'user_id' => $this->currentUser()['id'] ?? null,
+            'title' => $title,
+            'body' => trim($body),
+            'status' => 'open',
+            'votes' => 0,
+            'created' => $now,
+        ]);
+        $this->Flash->success('Feedback submitted.');
+
+        return $this->redirect('/wikis/' . $wikiId . '/pages/' . $pageId);
     }
 
     /** @return \Cake\Http\Response */
@@ -226,7 +326,18 @@ class WikiPagesController extends AppController
             throw new NotFoundException();
         }
         try {
-            $body = PageWriter::body(RichText::render($revision['body'], $revision['content_format']));
+            $restoredType = $revision['editor_type'] ?? 'visual';
+            $restoredFormat = $revision['content_format'];
+            if ($restoredType === 'visual' && $restoredFormat === 'markdown') {
+                $body = PageWriter::body(WikiEditorContent::render(
+                    $revision['body'],
+                    $restoredFormat,
+                    $restoredType,
+                ));
+                $restoredFormat = 'html';
+            } else {
+                $body = WikiEditorContent::normalize($revision['body'], $restoredFormat);
+            }
         } catch (InvalidArgumentException $exception) {
             $this->Flash->error('Cannot restore this revision: ' . $exception->getMessage());
 
@@ -240,6 +351,9 @@ class WikiPagesController extends AppController
             $body,
             'restore',
             $this->version(),
+            $restoredFormat,
+            false,
+            $restoredType,
         );
         $this->reportSync((int)$pageId, 'Revision restored as a new version.');
 

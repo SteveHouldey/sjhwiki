@@ -10,6 +10,7 @@ import { FooterRow, mergeWithinSection, prepareTableContent, serializeTableConte
 import { installBlockControls } from './blocks.js';
 import { ResizableImage } from './image.js';
 import { createCodeBlock } from './code-block.js';
+import { alertStyles, findWikiAlert, updateWikiAlert, WikiAlert, WikiTableOfContents } from './callouts.js';
 
 export function createWikiEditor(container, textarea) {
   const form = textarea.form;
@@ -21,6 +22,9 @@ export function createWikiEditor(container, textarea) {
   const linkPanel = container.querySelector('#editor-link-panel');
   const imagePanel = container.querySelector('#editor-image-panel');
   const tablePanel = container.querySelector('#editor-table-panel');
+  const notificationPanel = container.querySelector('#editor-notification-panel');
+  const notificationType = container.querySelector('#editor-notification-type');
+  const notificationText = container.querySelector('#editor-notification-text');
   const linkInput = container.querySelector('#editor-link-url');
   const imageInput = container.querySelector('#editor-image-url');
   const lowlight = createLowlight(all);
@@ -48,6 +52,8 @@ export function createWikiEditor(container, textarea) {
       TableKit.configure({ table: false, tableRow: false }),
       Table.configure({ resizable: true, handleWidth: 8, cellMinWidth: 80 }),
       FooterRow,
+      WikiTableOfContents,
+      WikiAlert,
       TextAlign.configure({ types: ['heading', 'paragraph'] }),
       TextStyle, Color, BackgroundColor, FontFamily, FontSize, Subscript, Superscript,
     ],
@@ -98,6 +104,21 @@ export function createWikiEditor(container, textarea) {
     code: () => editor.chain().focus().toggleCode().run(),
     codeBlock: () => editor.chain().focus().toggleCodeBlock().run(),
     horizontalRule: () => editor.chain().focus().setHorizontalRule().run(),
+    tableOfContents: () => editor.chain().focus().insertWikiTableOfContents().run(),
+    notification: () => {
+      linkPanel.classList.add('d-none');
+      linkPanel.classList.remove('d-flex');
+      imagePanel.classList.add('d-none');
+      imagePanel.classList.remove('d-flex');
+      tablePanel.classList.add('d-none');
+      tablePanel.classList.remove('d-flex');
+      const alert = findWikiAlert(editor);
+      notificationType.value = alert?.node.attrs.variant || 'info';
+      notificationText.value = alert?.node.textContent || '';
+      notificationPanel.classList.remove('d-none');
+      notificationPanel.classList.add('d-flex', 'flex-wrap', 'align-items-end', 'gap-2');
+      notificationText.focus();
+    },
     left: () => editor.chain().focus().setTextAlign('left').run(),
     center: () => editor.chain().focus().setTextAlign('center').run(),
     right: () => editor.chain().focus().setTextAlign('right').run(),
@@ -109,6 +130,8 @@ export function createWikiEditor(container, textarea) {
       tablePanel.classList.add('d-none');
       tablePanel.classList.remove('d-flex');
       tableButton.setAttribute('aria-expanded', 'false');
+      notificationPanel.classList.add('d-none');
+      notificationPanel.classList.remove('d-flex');
       linkInput.value = editor.getAttributes('link').href || '';
       linkPanel.classList.remove('d-none');
       linkPanel.classList.add('d-flex', 'flex-wrap', 'align-items-end', 'gap-2');
@@ -122,6 +145,8 @@ export function createWikiEditor(container, textarea) {
       tablePanel.classList.add('d-none');
       tablePanel.classList.remove('d-flex');
       tableButton.setAttribute('aria-expanded', 'false');
+      notificationPanel.classList.add('d-none');
+      notificationPanel.classList.remove('d-flex');
       imageInput.value = editor.getAttributes('image').src || '';
       imagePanel.classList.remove('d-none');
       imagePanel.classList.add('d-flex', 'flex-wrap', 'align-items-end', 'gap-2');
@@ -136,6 +161,8 @@ export function createWikiEditor(container, textarea) {
       linkPanel.classList.remove('d-flex');
       imagePanel.classList.add('d-none');
       imagePanel.classList.remove('d-flex');
+      notificationPanel.classList.add('d-none');
+      notificationPanel.classList.remove('d-flex');
       tablePanel.classList.remove('d-none');
       tablePanel.style.transform = '';
       const bounds = tablePanel.getBoundingClientRect();
@@ -162,9 +189,13 @@ export function createWikiEditor(container, textarea) {
   };
   installBlockControls(editor, container.querySelector('#editor-content'), () => {
     if (editor.isActive('image')) commands.image();
+    else if (findWikiAlert(editor)) commands.notification();
   }, (type) => {
     if (type === 'image') commands.image();
-    else if (tablePanel.classList.contains('d-none')) commands.table();
+    else if (type === 'table') {
+      if (tablePanel.classList.contains('d-none')) commands.table();
+    }
+    else if (type === 'notification') commands.notification();
     else container.querySelector('[data-table-row="1"][data-table-column="1"]').focus();
   });
   const rememberColorSelection = (event) => {
@@ -267,13 +298,15 @@ export function createWikiEditor(container, textarea) {
       return;
     }
     const action = event.target.closest('[data-panel-action]')?.dataset.panelAction;
-    if (action === 'cancel-link' || action === 'cancel-image' || action === 'cancel-table') {
+    if (['cancel-link', 'cancel-image', 'cancel-table', 'cancel-notification'].includes(action)) {
       linkPanel.classList.add('d-none');
       linkPanel.classList.remove('d-flex');
       imagePanel.classList.add('d-none');
       imagePanel.classList.remove('d-flex');
       tablePanel.classList.add('d-none');
       tablePanel.classList.remove('d-flex');
+      notificationPanel.classList.add('d-none');
+      notificationPanel.classList.remove('d-flex');
       tableButton.setAttribute('aria-expanded', 'false');
       editor.commands.focus();
     } else if (action === 'apply-link') {
@@ -307,6 +340,18 @@ export function createWikiEditor(container, textarea) {
       tablePanel.classList.remove('d-flex');
       tableButton.setAttribute('aria-expanded', 'false');
       updateToolbar(editor);
+      report('');
+    } else if (action === 'apply-notification') {
+      const variant = notificationType.value;
+      const text = notificationText.value.trim();
+      if (!alertStyles[variant]) return report('Choose a valid notification style.');
+      if (!text) return report('Enter notification text.');
+      const applied = findWikiAlert(editor)
+        ? updateWikiAlert(editor, variant, text)
+        : editor.chain().focus().insertWikiAlert({ variant }, text).run();
+      if (!applied) return report('A notification cannot be inserted at the current position.');
+      notificationPanel.classList.add('d-none');
+      notificationPanel.classList.remove('d-flex');
       report('');
     }
   });
@@ -353,6 +398,8 @@ export function createWikiEditor(container, textarea) {
     }
   });
   form.addEventListener('submit', (event) => {
+    const selectedMode = form.querySelector('[data-editor-mode]')?.value || 'visual';
+    if (!['visual', 'blog', 'feedback'].includes(selectedMode)) return;
     textarea.value = serializeTableContent(editor);
     if (new TextEncoder().encode(textarea.value).length > 60000) {
       event.preventDefault();
@@ -365,4 +412,84 @@ export function createWikiEditor(container, textarea) {
 const container = document.querySelector('#visual-editor');
 const form = document.querySelector('#wiki-page-form, #admin-settings-form');
 const textarea = form?.querySelector('textarea[name="body"], textarea[name="about_content"]');
-if (container && form && textarea) createWikiEditor(container, textarea);
+let visualEditor;
+if (container && form && textarea && form.querySelector('[data-editor-mode]')?.value !== 'drawing') {
+  const mode = form.querySelector('[data-editor-mode]')?.value || 'visual';
+  if (['visual', 'blog', 'feedback'].includes(mode)) visualEditor = createWikiEditor(container, textarea);
+}
+
+const modeSelect = form?.querySelector('[data-editor-mode]');
+const drawing = form?.querySelector('[data-drawing-editor]');
+if (modeSelect && textarea && form) {
+  const help = form.querySelector('#editor-mode-help');
+  const drawingCanvas = drawing?.querySelector('canvas');
+  const context = drawingCanvas?.getContext('2d');
+  const modeDescriptions = {
+    visual: 'Rich text, tables, media, callouts, links, and code blocks.',
+    markdown: 'Write GitHub-flavored Markdown source. It is rendered safely when viewed.',
+    asciidoc: 'Write headings, paragraphs, and lists using AsciiDoc syntax.',
+    redirect: 'Enter one internal path beginning with / or one HTTP/HTTPS URL.',
+    blog: 'Create a dated article using the visual editor.',
+    feedback: 'Describe the board; readers can submit ideas and vote on this page.',
+    drawing: 'Draw a PNG illustration directly in the browser.',
+  };
+  const drawPointer = (event) => {
+    if (!drawingCanvas || !context || !drawingCanvas.dataset.drawing) return;
+    const point = drawingCanvas.getBoundingClientRect();
+    const scaleX = drawingCanvas.width / point.width;
+    const scaleY = drawingCanvas.height / point.height;
+    context.lineCap = 'round';
+    context.lineJoin = 'round';
+    context.strokeStyle = drawing.querySelector('#drawing-color').value;
+    context.lineWidth = Number(drawing.querySelector('#drawing-size').value);
+    context.lineTo((event.clientX - point.left) * scaleX, (event.clientY - point.top) * scaleY);
+    context.stroke();
+    textarea.value = drawingCanvas.toDataURL('image/png');
+  };
+  if (drawingCanvas && context) {
+    context.fillStyle = '#fff';
+    context.fillRect(0, 0, drawingCanvas.width, drawingCanvas.height);
+    if (textarea.value.startsWith('data:image/png;base64,')) {
+      const image = new Image();
+      image.onload = () => context.drawImage(image, 0, 0, drawingCanvas.width, drawingCanvas.height);
+      image.src = textarea.value;
+    }
+    drawingCanvas.addEventListener('pointerdown', (event) => {
+      drawingCanvas.setPointerCapture(event.pointerId);
+      drawingCanvas.dataset.drawing = '1';
+      context.beginPath();
+      drawPointer(event);
+    });
+    drawingCanvas.addEventListener('pointermove', drawPointer);
+    drawingCanvas.addEventListener('pointerup', () => {
+      delete drawingCanvas.dataset.drawing;
+      context.closePath();
+    });
+    drawing.querySelector('[data-drawing-clear]').addEventListener('click', () => {
+      context.fillStyle = '#fff';
+      context.fillRect(0, 0, drawingCanvas.width, drawingCanvas.height);
+      textarea.value = drawingCanvas.toDataURL('image/png');
+    });
+  }
+  const activate = () => {
+    const mode = modeSelect.value;
+    help.textContent = modeDescriptions[mode] || '';
+    const rich = ['visual', 'blog', 'feedback'].includes(mode);
+    drawing.classList.toggle('d-none', mode !== 'drawing');
+    if (container) container.hidden = !rich || !visualEditor;
+    const wrapper = textarea.closest('.mb-3') || textarea.parentElement;
+    if (wrapper) wrapper.hidden = rich || mode === 'drawing';
+    textarea.dataset.originalLabel ||= wrapper?.querySelector('label')?.textContent || '';
+    const label = wrapper?.querySelector('label');
+    if (label) {
+      label.textContent = mode === 'redirect' ? 'Redirect destination'
+        : mode === 'markdown' ? 'Markdown source'
+          : mode === 'asciidoc' ? 'AsciiDoc source' : textarea.dataset.originalLabel;
+    }
+  };
+  modeSelect.addEventListener('change', activate);
+  activate();
+  form.addEventListener('submit', () => {
+    if (modeSelect.value === 'drawing') textarea.value = drawingCanvas.toDataURL('image/png');
+  });
+}
